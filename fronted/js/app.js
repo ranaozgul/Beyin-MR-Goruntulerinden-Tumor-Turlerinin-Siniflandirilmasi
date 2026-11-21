@@ -5,17 +5,20 @@ document.addEventListener('DOMContentLoaded', () => {
     const rawImagePreview = document.getElementById('raw-image-preview');
     const btnAnalyze = document.getElementById('btn-analyze');
     const errorBanner = document.getElementById('error-banner');
+    const reportContent = document.getElementById('report-content');
     
+    const analysisDate = document.getElementById('analysis-date');
     const displayOriginal = document.getElementById('display-original');
     const displayGradcam = document.getElementById('display-gradcam');
     const predictedClass = document.getElementById('predicted-class');
     const confidenceScore = document.getElementById('confidence-score');
+    const processingTime = document.getElementById('processing-time');
     const medicalInfoText = document.getElementById('medical-info-text');
     const btnDownloadPdf = document.getElementById('btn-download-pdf');
 
     let selectedFile = null;
 
-    // 1. Görsel Seçimi ve Otomatik Buton Sıfırlama
+    // 1. Görsel Seçimi ve Buton Sıfırlama
     dropZone.addEventListener('click', () => imageInput.click());
 
     imageInput.addEventListener('change', (e) => {
@@ -26,6 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!file) return;
         
         if (!file.type.startsWith('image/')) {
+            reportContent.classList.add('hidden');
             showError("Lütfen geçerli bir görsel dosyası (PNG, JPG, JPEG) seçin.");
             return;
         }
@@ -38,24 +42,23 @@ document.addEventListener('DOMContentLoaded', () => {
             rawImagePreview.src = e.target.result;
             previewContainer.classList.remove('hidden');
 
-            // Yeni bir resim seçildiği an butonu anında 'Analizi Başlat' durumuna getiriyoruz
             btnAnalyze.innerText = "🚀 Analizi Başlat";
             btnAnalyze.disabled = false;
-            btnAnalyze.classList.remove('btn-success'); // Varsa yeşil/tamamlandı stilini kaldır
+            btnAnalyze.classList.remove('btn-success');
         };
         reader.readAsDataURL(file);
     }
 
-    // 2. Analiz Butonu ve Durum Yönetimi
+    // 2. Backend API İsteği ve HTTP 400 Hata Yönetimi
     btnAnalyze.addEventListener('click', async () => {
         if (!selectedFile) return;
 
         const formData = new FormData();
         formData.append('file', selectedFile);
 
-        // Yüklenme Durumu (Loading State)
         btnAnalyze.innerText = "⏳ Yapay Zekâ Analiz Ediyor...";
         btnAnalyze.disabled = true;
+        errorBanner.classList.add('hidden');
 
         try {
             const response = await fetch('http://127.0.0.1:8000/predict', {
@@ -63,62 +66,81 @@ document.addEventListener('DOMContentLoaded', () => {
                 body: formData
             });
             
-            if (!response.ok) throw new Error("API hatası");
+            // HTTP 400 (Geçersiz MR) ve diğer sunucu hatalarını yakalama
+            if (!response.ok) {
+                let errorMessage = "Yüklenen görüntü analiz için uygun değil.";
+                try {
+                    const errorData = await response.json();
+                    if (errorData.detail) {
+                        errorMessage = errorData.detail;
+                    }
+                } catch (parseError) {
+                    errorMessage = `Sunucu hatası oluştu (Kod: ${response.status})`;
+                }
+
+                // Önceki analiz kartını gizle ve backend hata mesajını göster
+                reportContent.classList.add('hidden');
+                showError(errorMessage);
+
+                btnAnalyze.innerText = "🚀 Analizi Başlat";
+                btnAnalyze.disabled = false;
+                btnAnalyze.classList.remove('btn-success');
+                return;
+            }
             
+            // HTTP 200 Başarılı Yanıt
             const data = await response.json();
 
-            // Arayüzü Güncelleme
+            // Analiz tarihini ve görselleri güncelle
+            analysisDate.innerText = new Date().toLocaleString('tr-TR');
             displayOriginal.src = rawImagePreview.src;
-
-            // --- 5. HAFTA HAFTA GÜNCELLEMESİ (Gerçek Grad-CAM Bağlantısı) ---
-            // Backend'den 'gradcam_url' veya base64 formatında 'gradcam_image' gelecek
-            if (data.gradcam_url) {
-                displayGradcam.src = data.gradcam_url;
-            } else if (data.gradcam_image) {
-            displayGradcam.src = `data:image/jpeg;base64,${data.gradcam_image}`;
-            } else {
-                displayGradcam.src = rawImagePreview.src; // Fallback (Yedek)
-            }
-
-            predictedClass.innerText = data.tahmin || data.predicted_class;
-            confidenceScore.innerText = `%${((data.guven_orani || data.confidence_score) * 100).toFixed(1)}`;
+            displayGradcam.src = data.gradcam_url || rawImagePreview.src;
             
-            // Hastalık Bilgilendirmesi
+            // Tahmin, Güven Oranı ve İşlem Süresi (islem_suresi_ms)
+            predictedClass.innerText = data.tahmin;
+            confidenceScore.innerText = `%${(data.guven_orani * 100).toFixed(1)}`;
+            processingTime.innerText = data.islem_suresi_ms !== undefined 
+                ? `${Number(data.islem_suresi_ms).toFixed(1)} ms` 
+                : '-';
+            
+            // Tümör türüne göre tıbbi bilgilendirme (FR-5)
             if (data.tahmin === "Glioma") {
-                medicalInfoText.innerText = "Glioma, glial hücrelerden kaynaklanan bir tümör türüdür. Uzman değerlendirmesi şarttır.";
+                medicalInfoText.innerText = "Glioma, beyin ve omurilikteki glial hücrelerden kaynaklanan bir tümör türüdür. Kesin değerlendirme ve tedavi planı için beyin cerrahisi veya nöroloji uzmanına başvurulmalıdır.";
             } else if (data.tahmin === "Meningioma") {
-                medicalInfoText.innerText = "Meningioma, genellikle iyi huylu olan ve beyin zarlarında oluşan tümördür.";
+                medicalInfoText.innerText = "Meningioma, beyni ve omuriliği çevreleyen zarlardan (meninks) gelişen ve çoğunlukla iyi huylu seyreden bir tümör türüdür. Uzman hekim takibi gerektirir.";
             } else if (data.tahmin === "Pituitary") {
-                medicalInfoText.innerText = "Hipofiz bezi tümörüdür. Hormonal dengesizliklere yol açabilir.";
+                medicalInfoText.innerText = "Pituitary (Hipofiz) tümörü, beyin tabanındaki hipofiz bezinde gelişen ve hormonal dengesizliklere yol açabilen bir kitledir. Endokrinoloji ve beyin cerrahisi değerlendirmesi önerilir.";
             } else {
-                medicalInfoText.innerText = "Tümör bulgusuna rastlanmamıştır. Sağlıklı MR görüntüsü.";
+                medicalInfoText.innerText = "Model değerlendirmesine göre görüntüde tümör bulgusuna rastlanmamıştır. Klinik şikayetleriniz varsa uzman hekim muayenesi önerilir.";
             }
             
-            btnDownloadPdf.classList.remove('hidden');
+            // Sonuç kartını görünür yap
+            reportContent.classList.remove('hidden');
 
-            // Analiz bittiğinde butonu kilitli bırakmak yerine 'Yeniden Analiz Et' yapıp AKTİF tutuyoruz
             btnAnalyze.innerText = "🔄 Yeniden Analiz Et";
             btnAnalyze.disabled = false;
             btnAnalyze.classList.add('btn-success');
 
         } catch (error) {
-            showError("Backend API ile bağlantı kurulamadı. Sunucunun çalıştığından emin olun.");
+            reportContent.classList.add('hidden');
+            showError("Backend API ile bağlantı kurulamadı. Sunucunun (127.0.0.1:8000) çalıştığından emin olun.");
             btnAnalyze.innerText = "🚀 Analizi Başlat";
             btnAnalyze.disabled = false;
+            btnAnalyze.classList.remove('btn-success');
         }
     });
 
-    // 3. PDF Raporu Oluşturma
+    // 3. PDF Raporu Oluşturma (FR-6)
     btnDownloadPdf.addEventListener('click', () => {
-        const element = document.getElementById('report-content');
+        const tarihDamgasi = new Date().toISOString().slice(0, 10);
         const opt = {
-            margin:       0.5,
-            filename:     `N3uro_MR_Analiz_Raporu.pdf`,
+            margin:       0.4,
+            filename:     `N3uro_MR_Analiz_Raporu_${tarihDamgasi}.pdf`,
             image:        { type: 'jpeg', quality: 0.98 },
-            html2canvas:  { scale: 2 },
-            jsPDF:        { unit: 'in', format: 'letter', orientation: 'portrait' }
+            html2canvas:  { scale: 2, useCORS: true },
+            jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
         };
-        html2pdf().set(opt).from(element).save();
+        html2pdf().set(opt).from(reportContent).save();
     });
 
     function showError(message) {

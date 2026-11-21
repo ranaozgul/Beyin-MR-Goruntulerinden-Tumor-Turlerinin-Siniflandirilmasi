@@ -18,10 +18,8 @@
     </header>
 
     <main class="container">
-        <!-- UYARI BANNERI (Geçersiz MR Durumu) -->
-        <div id="error-banner" class="alert-banner hidden">
-            ⚠️ <strong>Geçersiz Girdi:</strong> Yüklenen görsel beklenen beyin MR formatına uygun değildir veya desteklenmeyen bir dosya türüdür. Sınıflandırma durduruldu.
-        </div>
+        <!-- HTTP 400 VE GEÇERSİZ GÖRÜNTÜ UYARI BANNERI (FR-1) -->
+        <div id="error-banner" class="alert-banner hidden"></div>
 
         <div class="grid-layout">
             <!-- 1. BÖLÜM: MR GÖRÜNTÜ YÜKLEME (FR-1) -->
@@ -33,39 +31,45 @@
                 </div>
                 <div id="preview-container" class="preview-box hidden">
                     <img id="raw-image-preview" src="" alt="Yüklenen MR">
-                    <button id="btn-analyze" class="btn-primary">Analizi Başlat</button>
+                    <button id="btn-analyze" class="btn-primary">🚀 Analizi Başlat</button>
                 </div>
             </section>
 
-            <!-- 2. BÖLÜM: ANALİZ VE GRAD-CAM ÇIKTI PANELİ (FR-2, FR-3) -->
-            <section class="card result-card" id="report-content">
-                <h2>2. Analiz ve XAI Sonuçları</h2>
-                
-                <div class="results-header">
+            <!-- 2. BÖLÜM: ANALİZ, XAI VE PDF RAPOR ALANI (FR-2, FR-3, FR-5, FR-6) -->
+            <section class="card result-card hidden" id="report-content">
+                <!-- PDF Çıktısında Görünecek Kurumsal Başlık ve Tarih -->
+                <div class="report-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
-                        <h3>Tespit Edilen Sınıf: <span id="predicted-class">-</span></h3>
-                        <p>Güven Skoru: <strong id="confidence-score">-%</strong></p>
+                        <h2 style="margin: 0; color: var(--accent);">N3uro AI — Beyin MR Analiz Raporu</h2>
+                        <small style="color: var(--text-muted);">Analiz Tarihi: <span id="analysis-date">-</span></small>
                     </div>
-                    <button id="btn-download-pdf" class="btn-secondary hidden">📄 PDF Raporu İndir</button>
+                    <!-- data-html2canvas-ignore: Butonun kendisi PDF belgesinde görünmez -->
+                    <button id="btn-download-pdf" class="btn-secondary" data-html2canvas-ignore="true">📄 PDF Raporu İndir</button>
+                </div>
+                
+                <div class="results-header" style="margin-bottom: 1rem;">
+                    <h3 style="margin: 0 0 0.4rem 0;">Tespit Edilen Sınıf: <span id="predicted-class" style="color: var(--accent);">-</span></h3>
+                    <p style="margin: 0.2rem 0;">Güven Skoru: <strong id="confidence-score">-%</strong></p>
+                    <p style="margin: 0.2rem 0; font-size: 0.85rem; color: var(--text-muted);">İşlem Süresi: <strong id="processing-time">- ms</strong></p>
                 </div>
 
                 <!-- Orijinal MR ve Grad-CAM Yan Yana Gösterim -->
                 <div class="image-comparison">
                     <div class="img-box">
                         <h4>Orijinal MR</h4>
-                        <img id="display-original" src="https://via.placeholder.com/224?text=MR+Gorseli" alt="Orijinal MR">
+                        <img id="display-original" src="" alt="Orijinal MR">
                     </div>
                     <div class="img-box">
                         <h4>Grad-CAM Isı Haritası (XAI)</h4>
-                        <img id="display-gradcam" src="https://via.placeholder.com/224?text=Grad-CAM" alt="Grad-CAM Output">
+                        <img id="display-gradcam" crossorigin="anonymous" src="" alt="Grad-CAM Output">
                     </div>
                 </div>
 
-                <!-- TIBBİ BİLGİLENDİRME (FR-5) -->
+                <!-- TIBBİ BİLGİLENDİRME VE YASAL UYARI (FR-5) -->
                 <div class="info-box">
-                    <h4>Tıbbi Bilgilendirme</h4>
+                    <h4 style="margin-top: 0;">Tıbbi Bilgilendirme</h4>
                     <p id="medical-info-text">Analiz yapıldıktan sonra tümör türüne ait ayrıntılı bilgi burada görüntülenecektir.</p>
-                    <small class="disclaimer">⚠️ **Yasal Uyarı:** Sistem çıktıları karar destek amaçlıdır; kesin tanı veya doktor değerlendirmesi yerine geçmez.</small>
+                    <small class="disclaimer">⚠️ <strong>Yasal Uyarı:</strong> Sistem çıktıları yapay zekâ destekli karar destek amaçlıdır; kesin tıbbi tanı veya uzman hekim değerlendirmesinin yerine geçmez.</small>
                 </div>
             </section>
         </div>
