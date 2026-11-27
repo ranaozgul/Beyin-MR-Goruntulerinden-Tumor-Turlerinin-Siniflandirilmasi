@@ -2,11 +2,12 @@ import os
 import io
 import time
 import base64
+from typing import Optional
 import torch
 import torch.nn as nn
 from torchvision import models, transforms
 from PIL import Image
-from fastapi import FastAPI, File, UploadFile, HTTPException
+from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import uvicorn
 import numpy as np
@@ -20,7 +21,7 @@ SUPABASE_KEY = "sb_publishable_fR2bqYWSsyqjeR40jHFOgA_IeMH3H4a"
 supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 # ----------------------------------------------------
 
-app = FastAPI(title="N3uro - XAI ve Veritabanı API")
+app = FastAPI(title="N3uro - Klinik Takip, XAI ve Veritabanı API")
 
 app.add_middleware(
     CORSMiddleware,
@@ -37,7 +38,8 @@ app.add_middleware(
 CLASSES = ["Glioma", "Meningioma", "No Tumor", "Pituitary"]
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/jpg"}
-CONFIDENCE_THRESHOLD = 0.40  # %40 altı belirsiz/alakasız girdiler reddedilir
+INVALID_IMAGE_THRESHOLD = 0.40   # FR-1: %40 altı MR dışı/geçersiz girdi reddi
+LOW_CONFIDENCE_THRESHOLD = 0.70  # Hafta 8: %70 altı sınır durum (edge-case) uyarısı
 
 MODEL_PATH = os.path.join(
     os.path.dirname(os.path.abspath(__file__)),
@@ -85,11 +87,6 @@ transform = transforms.Compose([
 
 
 def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
-    """
-    FR-1: İki aşamalı görüntü geçerlilik doğrulama (1. Aşama: Format, boyut ve piksel dağılımı)
-    Beyin MR niteliği taşımayan veya bozuk görsellerde HTTP 400 fırlatır.
-    """
-    # 1. Dosya uzantısı ve MIME tipi kontrolü
     filename = (file.filename or "").lower()
     ext = os.path.splitext(filename)[1]
     if ext not in ALLOWED_EXTENSIONS or (file.content_type and file.content_type.lower() not in ALLOWED_CONTENT_TYPES):
@@ -98,7 +95,6 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
             detail="Geçersiz dosya formatı! Lütfen yalnızca JPEG veya PNG formatında bir beyin MR görüntüsü yükleyin."
         )
 
-    # 2. Görüntü bütünlüğü ve boyut kontrolü (OpenCV & PIL)
     np_arr = np.frombuffer(image_bytes, np.uint8)
     cv_img = cv2.imdecode(np_arr, cv2.IMREAD_COLOR)
     if cv_img is None or cv_img.size == 0:
@@ -114,8 +110,6 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
             detail="Görüntü çözünürlüğü analiz için çok düşük (en az 64x64 piksel olmalıdır)."
         )
 
-    # 3. Gri tonlama (Grayscale) kanal farkı ve kontrast analizi
-    # Beyin MR görüntüleri gri tonlamalıdır; renkli fotoğraflarda (manzara, nesne vb.) B-G-R kanal farkı yüksektir.
     b, g, r = cv2.split(cv_img.astype(np.float32))
     color_diff = (np.mean(np.abs(r - g)) + np.mean(np.abs(r - b)) + np.mean(np.abs(g - b))) / 3.0
     gray_std = np.std(cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY))
@@ -135,18 +129,101 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
     return Image.open(io.BytesIO(image_bytes)).convert("RGB")
 
 
+def save_gradcam_persistent_url(buffer: np.ndarray, patient_id: str, filename: str) -> str:
+    """
+    Grad-CAM çıktısını kalıcı URL olarak hazırlar.
+    Supabase Storage 'gradcam' kovası mevcutsa genel URL döner;
+    değilse veritabanı sütununda doğrudan saklanabilen kalıcı Data URL döner.
+    """
+    raw_bytes = buffer.tobytes()
+    data_url = f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
+    try:
+        storage_path = f"{patient_id}/{int(time.time())}_{filename}.jpg"
+        supabase.storage.from_("gradcam").upload(
+            path=storage_path,
+            file=raw_bytes,
+            file_options={"content-type": "image/jpeg"}
+        )
+        public_url = supabase.storage.from_("gradcam").get_public_url(storage_path)
+        if public_url:
+            return public_url
+    except Exception:
+        pass
+    return data_url
+
+
+def build_comparative_summary(first_scan: dict, second_scan: dict) -> dict:
+    """
+    Firdevs'in Görevi: Aynı hastaya ait iki farklı tarihli analiz arasındaki
+    sınıf ve güven skoru değişimini yorumlayan karşılaştırmalı özet mantığı.
+    """
+    cls_1 = first_scan.get("tahmin", "Bilinmiyor")
+    cls_2 = second_scan.get("tahmin", "Bilinmiyor")
+    conf_1 = float(first_scan.get("guven_orani", 0.0))
+    conf_2 = float(second_scan.get("guven_orani", 0.0))
+    diff = round(conf_2 - conf_1, 2)
+
+    if cls_1 == cls_2:
+        if diff > 0:
+            trend_text = (
+                f"İki tarama arasında sınıf tutarlılığı korunmuştur ({cls_2}). "
+                f"Model güven skoru %{conf_1:.2f} seviyesinden %{conf_2:.2f} seviyesine (+%{diff:.2f}) yükselmiştir."
+            )
+        elif diff < 0:
+            trend_text = (
+                f"İki tarama arasında sınıf tutarlılığı korunmuştur ({cls_2}), ancak model güven skoru "
+                f"%{conf_1:.2f} seviyesinden %{conf_2:.2f} seviyesine (%{diff:.2f}) gerilemiştir."
+            )
+        else:
+            trend_text = f"İki tarama arasında hem sınıf ({cls_2}) hem de güven skoru (%{conf_2:.2f}) sabit kalmıştır."
+    else:
+        trend_text = (
+            f"Dikkat: İki tarihli tarama arasında sınıf değişimi gözlemlenmiştir ({cls_1} [%{conf_1:.2f}] -> "
+            f"{cls_2} [%{conf_2:.2f}]). Radyolojik ve klinik uzman değerlendirmesi önerilir."
+        )
+
+    return {
+        "onceki_tarih": first_scan.get("tarih"),
+        "sonraki_tarih": second_scan.get("tarih"),
+        "onceki_tahmin": cls_1,
+        "sonraki_tahmin": cls_2,
+        "onceki_guven": conf_1,
+        "sonraki_guven": conf_2,
+        "guven_farki": diff,
+        "sinif_degisti_mi": cls_1 != cls_2,
+        "ozet_metni": trend_text
+    }
+
+
 # ----------------------------------------------------
-# MR TAHMİN ENDPOINT
+# MR TAHMİN ENDPOINT (HASTA BAZLI + %70 EŞİK UYARISI)
 # ----------------------------------------------------
 
 @app.post("/predict")
-async def predict_mri(file: UploadFile = File(...)):
-    start_time = time.perf_counter()  # NFR-1: Yanıt süresi ölçümü başlangıcı
+async def predict_mri(
+    file: UploadFile = File(...),
+    patient_id: str = Form(...),
+    patient_name: Optional[str] = Form(None),
+    patient_age: Optional[str] = Form(None),
+    patient_gender: Optional[str] = Form(None),
+    clinical_note: Optional[str] = Form(None)
+):
+    start_time = time.perf_counter()
 
-    # 1. Görüntüyü oku ve 1. aşama geçerlilik kontrolünden geçir (FR-1)
+    clean_patient_id = patient_id.strip() if patient_id else ""
+    if not clean_patient_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Hasta Protokol Numarası (patient_id) zorunludur."
+        )
+
+    parsed_age = None
+    if patient_age and patient_age.strip().isdigit():
+        parsed_age = int(patient_age.strip())
+
+    # 1. Görüntü okuma ve FR-1 geçerlilik kontrolü
     image_bytes = await file.read()
     image = validate_mri_image(file, image_bytes)
-
     tensor_img = transform(image).unsqueeze(0)
 
     # 2. Model tahmini
@@ -158,77 +235,140 @@ async def predict_mri(file: UploadFile = File(...)):
     tahmin_sonucu = CLASSES[predicted_idx.item()]
     guven = float(confidence.item())
 
-    # 2. Aşama Geçerlilik Kontrolü: Güven skoru eşik değeri (Confidence Thresholding - FR-1)
-    if guven < CONFIDENCE_THRESHOLD:
+    if guven < INVALID_IMAGE_THRESHOLD:
         raise HTTPException(
             status_code=400,
             detail=f"Görsel beyin MR görüntüsü olarak doğrulanamadı (Güven skoru eşik değerin altında: %{round(guven * 100, 1)})."
         )
 
-    # 3. Grad-CAM ısı haritası
+    # Hafta 8 (Firdevs): %70 altı sınır durum (edge-case) uyarı bayrağı
+    low_confidence_warning = guven < LOW_CONFIDENCE_THRESHOLD
+    warning_message = (
+        "Düşük güven skoru (<%70): Sınır durum kesiti olabileceği için uzman hekim değerlendirmesi önerilir."
+        if low_confidence_warning else None
+    )
+
+    # 3. Grad-CAM ısı haritası ve kalıcı URL
     heatmap = grad_cam.generate_heatmap(tensor_img, predicted_idx.item())
     img_cv2 = cv2.cvtColor(np.array(image), cv2.COLOR_RGB2BGR)
     gradcam_img = apply_gradcam_on_image(img_cv2, heatmap)
 
-    # 4. Görseli Base64 formatına dönüştür
     success, buffer = cv2.imencode(".jpg", gradcam_img)
     if not success:
         raise RuntimeError("Grad-CAM görseli oluşturulamadı.")
 
-    gradcam_base64 = base64.b64encode(buffer).decode("utf-8")
-    gradcam_url = f"data:image/jpeg;base64,{gradcam_base64}"
+    gradcam_url = save_gradcam_persistent_url(buffer, clean_patient_id, file.filename or "scan")
 
-    # 5. Supabase kayıt işlemi
+    # 4. Supabase hasta bazlı kayıt işlemi
+    record_payload = {
+        "patient_id": clean_patient_id,
+        "patient_name": patient_name.strip() if patient_name else None,
+        "patient_age": parsed_age,
+        "patient_gender": patient_gender.strip() if patient_gender else None,
+        "clinical_note": clinical_note.strip() if clinical_note else None,
+        "dosya_adi": file.filename,
+        "tahmin": tahmin_sonucu,
+        "guven_orani": round(guven * 100, 2),
+        "gradcam_url": gradcam_url,
+        "low_confidence_warning": low_confidence_warning
+    }
+
     try:
-        supabase.table("mr_analysis").insert({
-            "dosya_adi": file.filename,
-            "tahmin": tahmin_sonucu,
-            "guven_orani": round(guven * 100, 2)
-        }).execute()
+        supabase.table("mr_analysis").insert(record_payload).execute()
     except Exception as e:
         print("Supabase Kayıt Hatası:", e)
 
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
-    print("\n========== TAHMİN SONUCU ==========")
+    print("\n========== HASTA MR ANALİZ SONUCU ==========")
+    print("HASTA PROTOKOL NO:", clean_patient_id)
     print("DOSYA:", file.filename)
     print("TAHMİN:", tahmin_sonucu)
-    print("GÜVEN:", round(guven * 100, 2), "%")
+    print("GÜVEN:", round(guven * 100, 2), "% | DÜŞÜK GÜVEN UYARISI:", low_confidence_warning)
     print("YANIT SÜRESİ (NFR-1):", elapsed_ms, "ms")
-    print("===================================\n")
+    print("============================================\n")
 
-    # 6. Frontend'e cevap
     return {
+        "patient_id": clean_patient_id,
         "tahmin": tahmin_sonucu,
         "guven_orani": guven,
         "gradcam_url": gradcam_url,
+        "low_confidence_warning": low_confidence_warning,
+        "warning_message": warning_message,
         "islem_suresi_ms": elapsed_ms
     }
 
 
 # ----------------------------------------------------
-# ANALİZ GEÇMİŞİ
+# HASTA BAZLI ANALİZ GEÇMİŞİ VE KARŞILAŞTIRMA
 # ----------------------------------------------------
 
-@app.get("/history")
-async def get_history():
+@app.get("/history/{patient_id}")
+async def get_patient_history(patient_id: str):
+    clean_id = patient_id.strip()
+    if not clean_id:
+        raise HTTPException(status_code=400, detail="Hasta Protokol Numarası boş olamaz.")
+
     try:
         response = (
             supabase.table("mr_analysis")
             .select("*")
+            .eq("patient_id", clean_id)
             .order("tarih", desc=True)
             .execute()
         )
-
-        history_data = response.data
+        history_data = response.data or []
         for item in history_data:
             item["created_at"] = item.get("tarih")
-
         return history_data
+    except Exception as e:
+        print("Hasta geçmiş kayıtları alınamadı:", e)
+        raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.get("/history")
+async def get_history(patient_id: Optional[str] = None):
+    try:
+        query = supabase.table("mr_analysis").select("*")
+        if patient_id and patient_id.strip():
+            query = query.eq("patient_id", patient_id.strip())
+        response = query.order("tarih", desc=True).execute()
+
+        history_data = response.data or []
+        for item in history_data:
+            item["created_at"] = item.get("tarih")
+        return history_data
     except Exception as e:
         print("Geçmiş kayıtları alınamadı:", e)
         return {"error": str(e)}
+
+
+@app.get("/compare/{patient_id}")
+async def compare_patient_scans(patient_id: str, first_id: int, second_id: int):
+    try:
+        res = (
+            supabase.table("mr_analysis")
+            .select("*")
+            .eq("patient_id", patient_id.strip())
+            .in_("id", [first_id, second_id])
+            .execute()
+        )
+        records = res.data or []
+        if len(records) < 2:
+            raise HTTPException(status_code=404, detail="Karşılaştırılacak iki kayıt ilgili hasta için bulunamadı.")
+
+        records_sorted = sorted(records, key=lambda x: x.get("tarih") or "")
+        summary = build_comparative_summary(records_sorted[0], records_sorted[1])
+        return {
+            "patient_id": patient_id.strip(),
+            "first_scan": records_sorted[0],
+            "second_scan": records_sorted[1],
+            "comparison": summary
+        }
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
 
 # ----------------------------------------------------
