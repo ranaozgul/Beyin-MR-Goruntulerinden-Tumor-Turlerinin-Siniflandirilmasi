@@ -1,74 +1,219 @@
-document.addEventListener('DOMContentLoaded', async () => {
+document.addEventListener('DOMContentLoaded', () => {
+    const searchInput = document.getElementById('search-patient-id');
+    const btnSearch = document.getElementById('btn-search-history');
+    const patientHeaderInfo = document.getElementById('patient-header-info');
+    const compareToolbar = document.getElementById('compare-toolbar');
+    const selectedCountText = document.getElementById('selected-count-text');
+    const btnCompare = document.getElementById('btn-compare');
+    const comparisonPanel = document.getElementById('comparison-panel');
+    const comparisonGrid = document.getElementById('comparison-grid');
+    const comparisonSummary = document.getElementById('comparison-summary');
+    const btnCloseCompare = document.getElementById('btn-close-compare');
     const timelineContainer = document.getElementById('timeline-container');
 
-    try {
-        // Rana'nın Supabase ile bağladığı FastAPI uç noktası
-        const response = await fetch('http://127.0.0.1:8000/history');
-        
-        if (!response.ok) {
-            throw new Error("Veritabanı geçmiş verileri alınamadı.");
-        }
+    let currentRecords = [];
+    let selectedIndices = [];
 
-        const historyData = await response.json();
+    // Arama Butonu veya Enter Tuşu ile Sorgulama
+    btnSearch.addEventListener('click', fetchPatientHistory);
+    searchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') fetchPatientHistory();
+    });
 
-        // Veritabanında henüz hiç kayıt yoksa
-        if (!historyData || historyData.length === 0) {
-            timelineContainer.innerHTML = `
-                <p style="color: var(--text-muted); text-align: center; padding: 2rem 0;">
-                    Henüz veritabanına kaydedilmiş geçmiş bir analiz bulunmamaktadır.
-                </p>
-            `;
+    async function fetchPatientHistory() {
+        const patientId = searchInput.value.trim();
+        if (!patientId) {
+            timelineContainer.innerHTML = `<div class="alert-banner">⚠️ Lütfen sorgulamak için bir Hasta Protokol No giriniz.</div>`;
             return;
         }
 
-        // Yükleniyor yazısını temizle
+        // Ekranı sıfırla
+        selectedIndices = [];
+        updateCompareToolbar();
+        comparisonPanel.classList.add('hidden');
+        patientHeaderInfo.classList.add('hidden');
+        timelineContainer.innerHTML = `<p style="color: var(--text-muted);">⏳ <strong>${patientId}</strong> protokol numaralı hastanın geçmiş kayıtları getiriliyor...</p>`;
+
+        try {
+            const response = await fetch(`http://127.0.0.1:8000/history/${encodeURIComponent(patientId)}`);
+
+            if (!response.ok) {
+                throw new Error("Hasta kayıtları sunucudan alınamadı.");
+            }
+
+            const historyData = await response.json();
+            currentRecords = Array.isArray(historyData) ? historyData : (historyData.records || []);
+
+            if (currentRecords.length === 0) {
+                compareToolbar.classList.add('hidden');
+                timelineContainer.innerHTML = `
+                    <p style="color: var(--text-muted); text-align: center; padding: 2rem 0;">
+                        <strong>${patientId}</strong> protokol numarasına ait geçmiş analiz kaydı bulunamadı.
+                    </p>
+                `;
+                return;
+            }
+
+            // İlk kayıttan hasta kimlik özetini göster
+            const first = currentRecords[0];
+            patientHeaderInfo.innerHTML = `
+                <div><strong>Protokol No:</strong> ${first.patient_id || patientId}</div>
+                <div><strong>Hasta Adı:</strong> ${first.patient_name || 'Belirtilmedi'}</div>
+                <div><strong>Yaş / Cinsiyet:</strong> ${first.patient_age ? first.patient_age + ' Yaş' : '-'} / ${first.patient_gender || '-'}</div>
+                <div><strong>Toplam Kayıt:</strong> ${currentRecords.length} Analiz</div>
+            `;
+            patientHeaderInfo.classList.remove('hidden');
+
+            // En az 2 kayıt varsa karşılaştırma çubuğunu göster
+            if (currentRecords.length >= 2) {
+                compareToolbar.classList.remove('hidden');
+            } else {
+                compareToolbar.classList.add('hidden');
+            }
+
+            renderTimelineList(currentRecords);
+
+        } catch (error) {
+            console.error("Hasta geçmişi hatası:", error);
+            compareToolbar.classList.add('hidden');
+            timelineContainer.innerHTML = `
+                <div class="alert-banner">
+                    ⚠️ Hasta kayıtları çekilirken hata oluştu. Backend (/history/{patient_id}) bağlantısını kontrol ediniz.
+                </div>
+            `;
+        }
+    }
+
+    function renderTimelineList(records) {
         timelineContainer.innerHTML = '';
 
-        // Supabase'den dönen tüm analiz kayıtlarını döngüye alarak kart oluşturma
-        historyData.forEach(item => {
-            const dateFormatted = item.created_at 
-                ? new Date(item.created_at).toLocaleString('tr-TR') 
+        records.forEach((item, index) => {
+            const dateFormatted = item.created_at
+                ? new Date(item.created_at).toLocaleString('tr-TR')
                 : 'Tarih Belirtilmedi';
 
             const predictedClass = item.predicted_class || item.tahmin || 'Bilinmiyor';
-            const confidenceRaw = item.confidence_score || item.guven_orani || 0;
-            const confidenceFormatted = (confidenceRaw > 1 ? confidenceRaw : confidenceRaw * 100).toFixed(1);
+            const confidenceRaw = item.confidence_score ?? item.guven_orani ?? 0;
+            const confidencePercent = (confidenceRaw > 1 ? confidenceRaw : confidenceRaw * 100).toFixed(1);
 
             const itemCard = document.createElement('div');
-            itemCard.className = 'timeline-item';
             itemCard.style.cssText = `
                 border-left: 4px solid var(--accent);
                 background: rgba(255, 255, 255, 0.03);
-                padding: 1.2rem;
+                padding: 1.1rem 1.25rem;
                 margin-bottom: 1rem;
                 border-radius: 0 8px 8px 0;
                 border-top: 1px solid var(--border-color);
                 border-right: 1px solid var(--border-color);
                 border-bottom: 1px solid var(--border-color);
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 1rem;
             `;
 
             itemCard.innerHTML = `
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
-                    <h4 style="margin: 0; color: var(--text-main);">Kayıt ID: #${item.id || 'N/A'}</h4>
-                    <span style="font-size: 0.85rem; color: var(--text-muted);">${dateFormatted}</span>
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.4rem;">
+                        <h4 style="margin: 0; color: var(--text-main);">Kayıt #${item.id || (index + 1)}</h4>
+                        <span style="font-size: 0.85rem; color: var(--text-muted);">📅 ${dateFormatted}</span>
+                    </div>
+                    <p style="margin: 0.25rem 0;">
+                        Teşhis: <strong style="color: var(--accent);">${predictedClass}</strong> — Güven Skoru: <strong>%${confidencePercent}</strong>
+                    </p>
+                    <p style="margin: 0.25rem 0; font-size: 0.85rem; color: var(--text-muted);">
+                        Klinik Not: ${item.clinical_note || 'Belirtilmedi'}
+                    </p>
                 </div>
-                <p style="margin: 0.25rem 0;">
-                    Teşhis / Sınıf: <strong style="color: var(--accent);">${predictedClass}</strong>
-                </p>
-                <p style="margin: 0.25rem 0; font-size: 0.9rem; color: var(--text-muted);">
-                    Model Güven Skoru: <strong>%${confidenceFormatted}</strong>
-                </p>
+
+                ${records.length >= 2 ? `
+                <label style="display: flex; align-items: center; gap: 0.45rem; cursor: pointer; font-size: 0.88rem; color: var(--accent);">
+                    <input type="checkbox" class="compare-checkbox" data-index="${index}" style="width: 17px; height: 17px; cursor: pointer;">
+                    Karşılaştır
+                </label>
+                ` : ''}
             `;
 
             timelineContainer.appendChild(itemCard);
         });
 
-    } catch (error) {
-        console.error("Timeline veri yükleme hatası:", error);
-        timelineContainer.innerHTML = `
-            <div style="color: var(--danger); background: rgba(239, 68, 68, 0.1); padding: 1rem; border-radius: 6px;">
-                ⚠️ Geçmiş analiz verileri Supabase veritabanından çekilirken bir hata oluştu. Backend (/history) sunucusunun açık olduğundan emin olun.
+        // Checkbox seçimlerini dinle (En fazla 2 kayıt seçilebilir)
+        const checkboxes = document.querySelectorAll('.compare-checkbox');
+        checkboxes.forEach(cb => {
+            cb.addEventListener('change', (e) => {
+                const idx = Number(e.target.dataset.index);
+                if (e.target.checked) {
+                    if (selectedIndices.length >= 2) {
+                        e.target.checked = false;
+                        alert("Karşılaştırma için en fazla 2 analiz kaydı seçebilirsiniz.");
+                        return;
+                    }
+                    selectedIndices.push(idx);
+                } else {
+                    selectedIndices = selectedIndices.filter(i => i !== idx);
+                }
+                updateCompareToolbar();
+            });
+        });
+    }
+
+    function updateCompareToolbar() {
+        selectedCountText.innerText = `Karşılaştırma için 2 kayıt seçiniz (${selectedIndices.length}/2 seçildi)`;
+        btnCompare.disabled = selectedIndices.length !== 2;
+    }
+
+    // Seçilen 2 Analizi Yan Yana Karşılaştırma (FR-4)
+    btnCompare.addEventListener('click', () => {
+        if (selectedIndices.length !== 2) return;
+
+        // Kronolojik sıraya diz (Eski tarih solda, yeni tarih sağda)
+        const sorted = selectedIndices
+            .map(i => currentRecords[i])
+            .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
+
+        const [older, newer] = sorted;
+
+        const olderConf = Number(((older.confidence_score ?? older.guven_orani ?? 0) > 1
+            ? (older.confidence_score ?? older.guven_orani)
+            : (older.confidence_score ?? older.guven_orani) * 100).toFixed(1));
+
+        const newerConf = Number(((newer.confidence_score ?? newer.guven_orani ?? 0) > 1
+            ? (newer.confidence_score ?? newer.guven_orani)
+            : (newer.confidence_score ?? newer.guven_orani) * 100).toFixed(1));
+
+        const olderClass = older.predicted_class || older.tahmin || '-';
+        const newerClass = newer.predicted_class || newer.tahmin || '-';
+
+        comparisonGrid.innerHTML = `
+            <div class="compare-col">
+                <h4 style="margin-top: 0; color: var(--text-muted);">Önceki Kontrol (${older.created_at ? new Date(older.created_at).toLocaleDateString('tr-TR') : 'Kayıt 1'})</h4>
+                <p><strong>Sınıf:</strong> ${olderClass} | <strong>Güven:</strong> %${olderConf}</p>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">Not: ${older.clinical_note || '-'}</p>
+                ${older.gradcam_url ? `<img src="${older.gradcam_url}" alt="Önceki Grad-CAM">` : `<p style="color: var(--text-muted); font-size: 0.85rem;">Görsel kaydı mevcut değil.</p>`}
+            </div>
+
+            <div class="compare-col">
+                <h4 style="margin-top: 0; color: var(--accent);">Sonraki Kontrol (${newer.created_at ? new Date(newer.created_at).toLocaleDateString('tr-TR') : 'Kayıt 2'})</h4>
+                <p><strong>Sınıf:</strong> ${newerClass} | <strong>Güven:</strong> %${newerConf}</p>
+                <p style="font-size: 0.85rem; color: var(--text-muted);">Not: ${newer.clinical_note || '-'}</p>
+                ${newer.gradcam_url ? `<img src="${newer.gradcam_url}" alt="Sonraki Grad-CAM">` : `<p style="color: var(--text-muted); font-size: 0.85rem;">Görsel kaydı mevcut değil.</p>`}
             </div>
         `;
-    }
+
+        // Karşılaştırmalı Değişim Özeti
+        const diff = (newerConf - olderConf).toFixed(1);
+        const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+        if (olderClass === newerClass) {
+            comparisonSummary.innerHTML = `📊 <strong>Karşılaştırma Özeti:</strong> Her iki kontrolde de <strong>${newerClass}</strong> sınıfı tespit edilmiştir. Model güven oranındaki değişim: <strong>%${diffSign}</strong>.`;
+        } else {
+            comparisonSummary.innerHTML = `📊 <strong>Karşılaştırma Özeti:</strong> Önceki kontrolde <strong>${olderClass} (%${olderConf})</strong> saptanırken, sonraki kontrolde <strong>${newerClass} (%${newerConf})</strong> sınıfına geçiş gözlemlenmiştir. Uzman hekim değerlendirmesi önerilir.`;
+        }
+
+        comparisonPanel.classList.remove('hidden');
+        comparisonPanel.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    btnCloseCompare.addEventListener('click', () => {
+        comparisonPanel.classList.add('hidden');
+    });
 });

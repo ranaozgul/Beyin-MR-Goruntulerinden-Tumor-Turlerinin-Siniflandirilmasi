@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>N3uro - Beyin MR Tümör Sınıflandırma</title>
     <link rel="stylesheet" href="css/style.css">
-    <!-- PDF Oluşturucu Kütüphane (html2pdf.js) -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
@@ -18,17 +17,54 @@
     </header>
 
     <main class="container">
-        <!-- HTTP 400 VE GEÇERSİZ GÖRÜNTÜ UYARI BANNERI (FR-1) -->
+        <!-- HATA VE DOĞRULAMA UYARI BANNERI -->
         <div id="error-banner" class="alert-banner hidden"></div>
 
         <div class="grid-layout">
-            <!-- 1. BÖLÜM: MR GÖRÜNTÜ YÜKLEME (FR-1) -->
+            <!-- 1. BÖLÜM: HASTA BİLGİLERİ VE MR YÜKLEME -->
             <section class="card upload-card">
-                <h2>1. Beyin MR Görüntüsü Yükleme</h2>
+                <h2>1. Hasta Bilgileri ve MR Yükleme</h2>
+
+                <!-- Hasta Bilgi Giriş Formu -->
+                <div class="patient-form">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="patient-id">Hasta Protokol No *</label>
+                            <input type="text" id="patient-id" placeholder="Örn: HST-2026-001" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="patient-name">Hasta Adı Soyadı *</label>
+                            <input type="text" id="patient-name" placeholder="Örn: Ahmet Yılmaz" required>
+                        </div>
+                    </div>
+
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="patient-age">Yaş</label>
+                            <input type="number" id="patient-age" min="1" max="120" placeholder="Örn: 45">
+                        </div>
+                        <div class="form-group">
+                            <label for="patient-gender">Cinsiyet</label>
+                            <select id="patient-gender">
+                                <option value="Belirtilmedi">Seçiniz...</option>
+                                <option value="Kadın">Kadın</option>
+                                <option value="Erkek">Erkek</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="clinical-note">Klinik Şikayet / Ön Not (Opsiyonel)</label>
+                        <textarea id="clinical-note" rows="2" placeholder="Örn: Baş ağrısı ve görme bulanıklığı şikayetiyle kontrol MR..."></textarea>
+                    </div>
+                </div>
+
+                <!-- MR Görsel Yükleme Alanı -->
                 <div class="drop-zone" id="drop-zone">
                     <p>MR Görselini Buraya Sürükleyin veya <span>Dosya Seçin</span></p>
                     <input type="file" id="image-input" accept="image/*" hidden>
                 </div>
+
                 <div id="preview-container" class="preview-box hidden">
                     <img id="raw-image-preview" src="" alt="Yüklenen MR">
                     <button id="btn-analyze" class="btn-primary">🚀 Analizi Başlat</button>
@@ -37,20 +73,31 @@
 
             <!-- 2. BÖLÜM: ANALİZ, XAI VE PDF RAPOR ALANI (FR-2, FR-3, FR-5, FR-6) -->
             <section class="card result-card hidden" id="report-content">
-                <!-- PDF Çıktısında Görünecek Kurumsal Başlık ve Tarih -->
                 <div class="report-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
                         <h2 style="margin: 0; color: var(--accent);">N3uro AI — Beyin MR Analiz Raporu</h2>
                         <small style="color: var(--text-muted);">Analiz Tarihi: <span id="analysis-date">-</span></small>
                     </div>
-                    <!-- data-html2canvas-ignore: Butonun kendisi PDF belgesinde görünmez -->
                     <button id="btn-download-pdf" class="btn-secondary" data-html2canvas-ignore="true">📄 PDF Raporu İndir</button>
+                </div>
+
+                <!-- PDF Raporunda da Yer Alacak Hasta Künyesi -->
+                <div class="patient-summary-box">
+                    <div><strong>Protokol No:</strong> <span id="rep-patient-id">-</span></div>
+                    <div><strong>Hasta Adı:</strong> <span id="rep-patient-name">-</span></div>
+                    <div><strong>Yaş / Cinsiyet:</strong> <span id="rep-patient-meta">-</span></div>
+                    <div><strong>İşlem Süresi:</strong> <span id="processing-time">- ms</span></div>
+                    <div class="full-span"><strong>Klinik Not:</strong> <span id="rep-clinical-note">-</span></div>
+                </div>
+
+                <!-- Düşük Güven Skoru (Edge-Case) Uyarısı -->
+                <div id="low-confidence-banner" class="warning-box hidden">
+                    ⚠️ <strong>Düşük Güven Skoru Uyarısı:</strong> Model tahmin olasılığı eşik değerin (%70) altındadır. Meningeal sınır veya anatomik geçiş nedeniyle radyolojik doğrulama önerilir.
                 </div>
                 
                 <div class="results-header" style="margin-bottom: 1rem;">
                     <h3 style="margin: 0 0 0.4rem 0;">Tespit Edilen Sınıf: <span id="predicted-class" style="color: var(--accent);">-</span></h3>
                     <p style="margin: 0.2rem 0;">Güven Skoru: <strong id="confidence-score">-%</strong></p>
-                    <p style="margin: 0.2rem 0; font-size: 0.85rem; color: var(--text-muted);">İşlem Süresi: <strong id="processing-time">- ms</strong></p>
                 </div>
 
                 <!-- Orijinal MR ve Grad-CAM Yan Yana Gösterim -->
@@ -65,7 +112,7 @@
                     </div>
                 </div>
 
-                <!-- TIBBİ BİLGİLENDİRME VE YASAL UYARI (FR-5) -->
+                <!-- Tıbbi Bilgilendirme ve Yasal Uyarı -->
                 <div class="info-box">
                     <h4 style="margin-top: 0;">Tıbbi Bilgilendirme</h4>
                     <p id="medical-info-text">Analiz yapıldıktan sonra tümör türüne ait ayrıntılı bilgi burada görüntülenecektir.</p>

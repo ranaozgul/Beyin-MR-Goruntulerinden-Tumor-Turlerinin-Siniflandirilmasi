@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>N3uro - Analiz Geçmişi (Timeline)</title>
+    <title>N3uro - Hasta Bazlı Analiz Geçmişi (Timeline)</title>
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -17,19 +17,45 @@
 
     <main class="container">
         <section class="card">
-            <h2>Hasta Analiz Geçmişi ve Zaman Çizelgesi (FR-4)</h2>
-            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
-                Supabase veritabanına kaydedilmiş olan geçmiş MR analiz sonuçları aşağıda kronolojik olarak listelenmektedir.
+            <h2>Hasta Analiz Geçmişi ve Karşılaştırma Paneli (FR-4)</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
+                Geçmiş taramaları görüntülemek ve iki farklı tarihli MR analizini karşılaştırmak için <strong>Hasta Protokol Numarasını</strong> sorgulayınız.
             </p>
 
-            <!-- DİNAMİK VERİ YÜKLENME ALANI -->
+            <!-- Hasta Protokol No Arama Çubuğu -->
+            <div class="search-bar">
+                <input type="text" id="search-patient-id" placeholder="Hasta Protokol No giriniz (Örn: HST-2026-001)">
+                <button id="btn-search-history" class="btn-primary">🔍 Geçmişi Getir</button>
+            </div>
+
+            <!-- Seçilen Hastanın Özet Başlığı -->
+            <div id="patient-header-info" class="patient-summary-box hidden"></div>
+
+            <!-- İki Kayıt Seçildiğinde Aktifleşen Karşılaştırma Çubuğu -->
+            <div id="compare-toolbar" class="compare-toolbar hidden">
+                <span id="selected-count-text">Karşılaştırma için 2 kayıt seçiniz (0/2 seçildi)</span>
+                <button id="btn-compare" class="btn-secondary" disabled>⚖️ Seçilenleri Yan Yana Karşılaştır</button>
+            </div>
+
+            <!-- Yan Yana Karşılaştırma Sonuç Alanı -->
+            <div id="comparison-panel" class="card hidden" style="margin-bottom: 1.5rem; border-color: var(--accent);">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <h3 style="margin: 0; color: var(--accent);">Karşılaştırmalı Analiz Görünümü</h3>
+                    <button id="btn-close-compare" class="btn-secondary" style="background: var(--danger);">Kapat</button>
+                </div>
+                <div id="comparison-grid" class="compare-grid"></div>
+                <div id="comparison-summary" class="compare-diff-note"></div>
+            </div>
+
+            <!-- Dinamik Zaman Çizelgesi Listesi -->
             <div id="timeline-container" class="timeline-list">
-                <p id="loading-text" style="color: var(--text-muted);">⏳ Geçmiş analizler veritabanından çekiliyor...</p>
+                <p style="color: var(--text-muted); text-align: center; padding: 1.5rem 0;">
+                    Sorgulama yapmak için yukarıdaki kutuya Hasta Protokol No yazıp <strong>Geçmişi Getir</strong> butonuna tıklayınız.
+                </p>
             </div>
         </section>
     </main>
 
-    <!-- Timeline Dinamik Mantık Kodu -->
     <script src="js/timeline.js"></script>
 </body>
 </html>

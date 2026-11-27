@@ -95,3 +95,144 @@ body {
 .btn-primary.btn-success:hover {
     background-color: #047857 !important;
 }
+
+/* --- 8. HAFTA EKLEMELERİ --- */
+
+/* Hasta Bilgi Giriş Formu */
+.patient-form {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+    padding-bottom: 1.25rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.75rem;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+}
+
+.form-group label {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 0.55rem 0.75rem;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 0.9rem;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+}
+
+/* PDF Raporu İçindeki Hasta Künyesi */
+.patient-summary-box {
+    background: rgba(56, 189, 248, 0.06);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.85rem 1rem;
+    margin-bottom: 1rem;
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0.45rem 1rem;
+    font-size: 0.88rem;
+}
+
+.patient-summary-box .full-span {
+    grid-column: 1 / -1;
+}
+
+/* Düşük Güven Skoru (Edge-Case) Uyarısı */
+.warning-box {
+    background-color: rgba(245, 158, 11, 0.15);
+    border: 1px solid #f59e0b;
+    color: #fcd34d;
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    margin-bottom: 1rem;
+}
+
+/* Timeline Arama ve Karşılaştırma Paneli */
+.search-bar {
+    display: flex;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+}
+
+.search-bar input {
+    flex: 1;
+    background-color: var(--bg-color);
+    border: 1px solid var(--border-color);
+    color: var(--text-main);
+    padding: 0.65rem 1rem;
+    border-radius: 6px;
+    font-size: 0.95rem;
+}
+
+.search-bar button {
+    width: auto;
+    margin-top: 0;
+    padding: 0.65rem 1.5rem;
+}
+
+.compare-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid var(--accent);
+    padding: 0.75rem 1rem;
+    border-radius: 8px;
+    margin-bottom: 1.25rem;
+}
+
+.compare-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.5rem;
+    margin-top: 1rem;
+}
+
+.compare-col {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.compare-col img {
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    margin-top: 0.4rem;
+}
+
+.compare-diff-note {
+    margin-top: 1rem;
+    padding: 0.85rem 1rem;
+    background: rgba(5, 150, 105, 0.12);
+    border-left: 4px solid #10b981;
+    border-radius: 6px;
+    font-size: 0.9rem;
+}

@@ -6,8 +6,21 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnAnalyze = document.getElementById('btn-analyze');
     const errorBanner = document.getElementById('error-banner');
     const reportContent = document.getElementById('report-content');
-    
+    const lowConfidenceBanner = document.getElementById('low-confidence-banner');
+
+    // Hasta Bilgi Alanları
+    const patientIdInput = document.getElementById('patient-id');
+    const patientNameInput = document.getElementById('patient-name');
+    const patientAgeInput = document.getElementById('patient-age');
+    const patientGenderInput = document.getElementById('patient-gender');
+    const clinicalNoteInput = document.getElementById('clinical-note');
+
+    // Rapor Alanları
     const analysisDate = document.getElementById('analysis-date');
+    const repPatientId = document.getElementById('rep-patient-id');
+    const repPatientName = document.getElementById('rep-patient-name');
+    const repPatientMeta = document.getElementById('rep-patient-meta');
+    const repClinicalNote = document.getElementById('rep-clinical-note');
     const displayOriginal = document.getElementById('display-original');
     const displayGradcam = document.getElementById('display-gradcam');
     const predictedClass = document.getElementById('predicted-class');
@@ -18,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let selectedFile = null;
 
-    // 1. Görsel Seçimi ve Buton Sıfırlama
+    // 1. Görsel Seçimi
     dropZone.addEventListener('click', () => imageInput.click());
 
     imageInput.addEventListener('change', (e) => {
@@ -27,7 +40,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function handleFileSelect(file) {
         if (!file) return;
-        
+
         if (!file.type.startsWith('image/')) {
             reportContent.classList.add('hidden');
             showError("Lütfen geçerli bir görsel dosyası (PNG, JPG, JPEG) seçin.");
@@ -36,7 +49,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         selectedFile = file;
         errorBanner.classList.add('hidden');
-        
+
         const reader = new FileReader();
         reader.onload = (e) => {
             rawImagePreview.src = e.target.result;
@@ -49,12 +62,32 @@ document.addEventListener('DOMContentLoaded', () => {
         reader.readAsDataURL(file);
     }
 
-    // 2. Backend API İsteği ve HTTP 400 Hata Yönetimi
+    // 2. Hasta Bilgisi Doğrulama ve Backend API İsteği
     btnAnalyze.addEventListener('click', async () => {
-        if (!selectedFile) return;
+        const patientId = patientIdInput.value.trim();
+        const patientName = patientNameInput.value.trim();
+        const patientAge = patientAgeInput.value.trim();
+        const patientGender = patientGenderInput.value;
+        const clinicalNote = clinicalNoteInput.value.trim();
+
+        // Form Doğrulama: Protokol No ve Ad Soyad Zorunlu
+        if (!patientId || !patientName) {
+            showError("Analize başlamadan önce 'Hasta Protokol No' ve 'Hasta Adı Soyadı' alanlarını doldurmalısınız.");
+            return;
+        }
+
+        if (!selectedFile) {
+            showError("Lütfen analiz edilecek beyin MR görüntüsünü yükleyin.");
+            return;
+        }
 
         const formData = new FormData();
         formData.append('file', selectedFile);
+        formData.append('patient_id', patientId);
+        formData.append('patient_name', patientName);
+        if (patientAge) formData.append('patient_age', patientAge);
+        formData.append('patient_gender', patientGender);
+        formData.append('clinical_note', clinicalNote || "Belirtilmedi");
 
         btnAnalyze.innerText = "⏳ Yapay Zekâ Analiz Ediyor...";
         btnAnalyze.disabled = true;
@@ -65,45 +98,49 @@ document.addEventListener('DOMContentLoaded', () => {
                 method: 'POST',
                 body: formData
             });
-            
-            // HTTP 400 (Geçersiz MR) ve diğer sunucu hatalarını yakalama
+
             if (!response.ok) {
                 let errorMessage = "Yüklenen görüntü analiz için uygun değil.";
                 try {
                     const errorData = await response.json();
-                    if (errorData.detail) {
-                        errorMessage = errorData.detail;
-                    }
+                    if (errorData.detail) errorMessage = errorData.detail;
                 } catch (parseError) {
                     errorMessage = `Sunucu hatası oluştu (Kod: ${response.status})`;
                 }
 
-                // Önceki analiz kartını gizle ve backend hata mesajını göster
                 reportContent.classList.add('hidden');
                 showError(errorMessage);
-
-                btnAnalyze.innerText = "🚀 Analizi Başlat";
-                btnAnalyze.disabled = false;
-                btnAnalyze.classList.remove('btn-success');
+                resetAnalyzeButton();
                 return;
             }
-            
-            // HTTP 200 Başarılı Yanıt
+
             const data = await response.json();
 
-            // Analiz tarihini ve görselleri güncelle
+            // Hasta Künyesini Rapor Kartına İşleme
             analysisDate.innerText = new Date().toLocaleString('tr-TR');
+            repPatientId.innerText = patientId;
+            repPatientName.innerText = patientName;
+            repPatientMeta.innerText = `${patientAge ? patientAge + ' Yaş' : 'Yaş Belirtilmedi'} / ${patientGender}`;
+            repClinicalNote.innerText = clinicalNote || "Klinik not girilmedi.";
+
+            // Görseller ve Model Çıktıları
             displayOriginal.src = rawImagePreview.src;
             displayGradcam.src = data.gradcam_url || rawImagePreview.src;
-            
-            // Tahmin, Güven Oranı ve İşlem Süresi (islem_suresi_ms)
+
             predictedClass.innerText = data.tahmin;
             confidenceScore.innerText = `%${(data.guven_orani * 100).toFixed(1)}`;
-            processingTime.innerText = data.islem_suresi_ms !== undefined 
-                ? `${Number(data.islem_suresi_ms).toFixed(1)} ms` 
+            processingTime.innerText = data.islem_suresi_ms !== undefined
+                ? `${Number(data.islem_suresi_ms).toFixed(1)} ms`
                 : '-';
-            
-            // Tümör türüne göre tıbbi bilgilendirme (FR-5)
+
+            // Düşük Güven Skoru (Edge-Case) Uyarısı Kontrolü
+            if (data.low_confidence_warning || data.guven_orani < 0.70) {
+                lowConfidenceBanner.classList.remove('hidden');
+            } else {
+                lowConfidenceBanner.classList.add('hidden');
+            }
+
+            // Tümör Türüne Göre Tıbbi Bilgilendirme
             if (data.tahmin === "Glioma") {
                 medicalInfoText.innerText = "Glioma, beyin ve omurilikteki glial hücrelerden kaynaklanan bir tümör türüdür. Kesin değerlendirme ve tedavi planı için beyin cerrahisi veya nöroloji uzmanına başvurulmalıdır.";
             } else if (data.tahmin === "Meningioma") {
@@ -113,10 +150,8 @@ document.addEventListener('DOMContentLoaded', () => {
             } else {
                 medicalInfoText.innerText = "Model değerlendirmesine göre görüntüde tümör bulgusuna rastlanmamıştır. Klinik şikayetleriniz varsa uzman hekim muayenesi önerilir.";
             }
-            
-            // Sonuç kartını görünür yap
-            reportContent.classList.remove('hidden');
 
+            reportContent.classList.remove('hidden');
             btnAnalyze.innerText = "🔄 Yeniden Analiz Et";
             btnAnalyze.disabled = false;
             btnAnalyze.classList.add('btn-success');
@@ -124,24 +159,29 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (error) {
             reportContent.classList.add('hidden');
             showError("Backend API ile bağlantı kurulamadı. Sunucunun (127.0.0.1:8000) çalıştığından emin olun.");
-            btnAnalyze.innerText = "🚀 Analizi Başlat";
-            btnAnalyze.disabled = false;
-            btnAnalyze.classList.remove('btn-success');
+            resetAnalyzeButton();
         }
     });
 
-    // 3. PDF Raporu Oluşturma (FR-6)
+    // 3. Hasta Bilgili PDF Raporu İndirme (FR-6)
     btnDownloadPdf.addEventListener('click', () => {
+        const cleanPatientId = (patientIdInput.value.trim() || 'Hasta').replace(/[^a-zA-Z0-9_-]/g, '_');
         const tarihDamgasi = new Date().toISOString().slice(0, 10);
         const opt = {
-            margin:       0.4,
-            filename:     `N3uro_MR_Analiz_Raporu_${tarihDamgasi}.pdf`,
+            margin:       0.35,
+            filename:     `N3uro_Rapor_${cleanPatientId}_${tarihDamgasi}.pdf`,
             image:        { type: 'jpeg', quality: 0.98 },
             html2canvas:  { scale: 2, useCORS: true },
             jsPDF:        { unit: 'in', format: 'a4', orientation: 'portrait' }
         };
         html2pdf().set(opt).from(reportContent).save();
     });
+
+    function resetAnalyzeButton() {
+        btnAnalyze.innerText = "🚀 Analizi Başlat";
+        btnAnalyze.disabled = false;
+        btnAnalyze.classList.remove('btn-success');
+    }
 
     function showError(message) {
         errorBanner.innerText = `⚠️ ${message}`;
