@@ -73,7 +73,7 @@ grad_cam = GradCAM(model, target_layer)
 
 
 # ----------------------------------------------------
-# GÖRÜNTÜ ÖN İŞLEME VE GEÇERLİLİK DOĞRULAMA (FR-1)
+# GÖRÜNTÜ ÖN İŞLEME VE DOĞRULAMA FONKSİYONLARI
 # ----------------------------------------------------
 
 transform = transforms.Compose([
@@ -84,6 +84,22 @@ transform = transforms.Compose([
         [0.229, 0.224, 0.225]
     )
 ])
+
+
+def validate_tc_kimlik(patient_id: str) -> str:
+    """T.C. Kimlik Numarasının 11 haneli ve 0 ile başlamayan rakamlardan oluştuğunu doğrular."""
+    clean_id = patient_id.strip() if patient_id else ""
+    if not clean_id:
+        raise HTTPException(
+            status_code=400,
+            detail="T.C. Kimlik Numarası zorunludur."
+        )
+    if len(clean_id) != 11 or not clean_id.isdigit() or clean_id.startswith("0"):
+        raise HTTPException(
+            status_code=400,
+            detail="Geçersiz T.C. Kimlik Numarası! Lütfen 0 ile başlamayan 11 haneli rakam giriniz."
+        )
+    return clean_id
 
 
 def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
@@ -130,11 +146,6 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
 
 
 def save_gradcam_persistent_url(buffer: np.ndarray, patient_id: str, filename: str) -> str:
-    """
-    Grad-CAM çıktısını kalıcı URL olarak hazırlar.
-    Supabase Storage 'gradcam' kovası mevcutsa genel URL döner;
-    değilse veritabanı sütununda doğrudan saklanabilen kalıcı Data URL döner.
-    """
     raw_bytes = buffer.tobytes()
     data_url = f"data:image/jpeg;base64,{base64.b64encode(buffer).decode('utf-8')}"
     try:
@@ -153,10 +164,6 @@ def save_gradcam_persistent_url(buffer: np.ndarray, patient_id: str, filename: s
 
 
 def build_comparative_summary(first_scan: dict, second_scan: dict) -> dict:
-    """
-    Firdevs'in Görevi: Aynı hastaya ait iki farklı tarihli analiz arasındaki
-    sınıf ve güven skoru değişimini yorumlayan karşılaştırmalı özet mantığı.
-    """
     cls_1 = first_scan.get("tahmin", "Bilinmiyor")
     cls_2 = second_scan.get("tahmin", "Bilinmiyor")
     conf_1 = float(first_scan.get("guven_orani", 0.0))
@@ -196,7 +203,7 @@ def build_comparative_summary(first_scan: dict, second_scan: dict) -> dict:
 
 
 # ----------------------------------------------------
-# MR TAHMİN ENDPOINT (HASTA BAZLI + %70 EŞİK UYARISI)
+# MR TAHMİN ENDPOINT (T.C. KİMLİK NO + OPSİYONEL KLİNİK NOT)
 # ----------------------------------------------------
 
 @app.post("/predict")
@@ -210,16 +217,16 @@ async def predict_mri(
 ):
     start_time = time.perf_counter()
 
-    clean_patient_id = patient_id.strip() if patient_id else ""
-    if not clean_patient_id:
-        raise HTTPException(
-            status_code=400,
-            detail="Hasta Protokol Numarası (patient_id) zorunludur."
-        )
+    # T.C. Kimlik No doğrulaması (zorunlu, 11 hane)
+    clean_patient_id = validate_tc_kimlik(patient_id)
 
     parsed_age = None
     if patient_age and patient_age.strip().isdigit():
         parsed_age = int(patient_age.strip())
+
+    clean_name = patient_name.strip() if (patient_name and patient_name.strip()) else None
+    clean_gender = patient_gender.strip() if (patient_gender and patient_gender.strip()) else None
+    clean_note = clinical_note.strip() if (clinical_note and clinical_note.strip()) else None
 
     # 1. Görüntü okuma ve FR-1 geçerlilik kontrolü
     image_bytes = await file.read()
@@ -241,7 +248,7 @@ async def predict_mri(
             detail=f"Görsel beyin MR görüntüsü olarak doğrulanamadı (Güven skoru eşik değerin altında: %{round(guven * 100, 1)})."
         )
 
-    # Hafta 8 (Firdevs): %70 altı sınır durum (edge-case) uyarı bayrağı
+    # %70 altı sınır durum (edge-case) uyarı bayrağı
     low_confidence_warning = guven < LOW_CONFIDENCE_THRESHOLD
     warning_message = (
         "Düşük güven skoru (<%70): Sınır durum kesiti olabileceği için uzman hekim değerlendirmesi önerilir."
@@ -259,13 +266,13 @@ async def predict_mri(
 
     gradcam_url = save_gradcam_persistent_url(buffer, clean_patient_id, file.filename or "scan")
 
-    # 4. Supabase hasta bazlı kayıt işlemi
+    # 4. Supabase hasta bazlı kayıt işlemi (clinical_note opsiyonel)
     record_payload = {
         "patient_id": clean_patient_id,
-        "patient_name": patient_name.strip() if patient_name else None,
+        "patient_name": clean_name,
         "patient_age": parsed_age,
-        "patient_gender": patient_gender.strip() if patient_gender else None,
-        "clinical_note": clinical_note.strip() if clinical_note else None,
+        "patient_gender": clean_gender,
+        "clinical_note": clean_note,
         "dosya_adi": file.filename,
         "tahmin": tahmin_sonucu,
         "guven_orani": round(guven * 100, 2),
@@ -281,7 +288,7 @@ async def predict_mri(
     elapsed_ms = round((time.perf_counter() - start_time) * 1000, 2)
 
     print("\n========== HASTA MR ANALİZ SONUCU ==========")
-    print("HASTA PROTOKOL NO:", clean_patient_id)
+    print("T.C. KİMLİK NO:", clean_patient_id)
     print("DOSYA:", file.filename)
     print("TAHMİN:", tahmin_sonucu)
     print("GÜVEN:", round(guven * 100, 2), "% | DÜŞÜK GÜVEN UYARISI:", low_confidence_warning)
@@ -305,9 +312,7 @@ async def predict_mri(
 
 @app.get("/history/{patient_id}")
 async def get_patient_history(patient_id: str):
-    clean_id = patient_id.strip()
-    if not clean_id:
-        raise HTTPException(status_code=400, detail="Hasta Protokol Numarası boş olamaz.")
+    clean_id = validate_tc_kimlik(patient_id)
 
     try:
         response = (
@@ -331,13 +336,16 @@ async def get_history(patient_id: Optional[str] = None):
     try:
         query = supabase.table("mr_analysis").select("*")
         if patient_id and patient_id.strip():
-            query = query.eq("patient_id", patient_id.strip())
+            clean_id = validate_tc_kimlik(patient_id)
+            query = query.eq("patient_id", clean_id)
         response = query.order("tarih", desc=True).execute()
 
         history_data = response.data or []
         for item in history_data:
             item["created_at"] = item.get("tarih")
         return history_data
+    except HTTPException:
+        raise
     except Exception as e:
         print("Geçmiş kayıtları alınamadı:", e)
         return {"error": str(e)}
@@ -345,11 +353,12 @@ async def get_history(patient_id: Optional[str] = None):
 
 @app.get("/compare/{patient_id}")
 async def compare_patient_scans(patient_id: str, first_id: int, second_id: int):
+    clean_id = validate_tc_kimlik(patient_id)
     try:
         res = (
             supabase.table("mr_analysis")
             .select("*")
-            .eq("patient_id", patient_id.strip())
+            .eq("patient_id", clean_id)
             .in_("id", [first_id, second_id])
             .execute()
         )
@@ -360,7 +369,7 @@ async def compare_patient_scans(patient_id: str, first_id: int, second_id: int):
         records_sorted = sorted(records, key=lambda x: x.get("tarih") or "")
         summary = build_comparative_summary(records_sorted[0], records_sorted[1])
         return {
-            "patient_id": patient_id.strip(),
+            "patient_id": clean_id,
             "first_scan": records_sorted[0],
             "second_scan": records_sorted[1],
             "comparison": summary
