@@ -163,10 +163,9 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Seçilen 2 Analizi Yan Yana Karşılaştırma (FR-4)
-    btnCompare.addEventListener('click', () => {
+    btnCompare.addEventListener('click', async () => {
         if (selectedIndices.length !== 2) return;
 
-        // Kronolojik sıraya diz (Eski tarih solda, yeni tarih sağda)
         const sorted = selectedIndices
             .map(i => currentRecords[i])
             .sort((a, b) => new Date(a.created_at || 0) - new Date(b.created_at || 0));
@@ -200,20 +199,35 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         `;
 
-        // Karşılaştırmalı Değişim Özeti
-        const diff = (newerConf - olderConf).toFixed(1);
-        const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
-        if (olderClass === newerClass) {
-            comparisonSummary.innerHTML = `📊 <strong>Karşılaştırma Özeti:</strong> Her iki kontrolde de <strong>${newerClass}</strong> sınıfı tespit edilmiştir. Model güven oranındaki değişim: <strong>%${diffSign}</strong>.`;
+        // Backend /compare/{patient_id} uç noktasından hazır karşılaştırma özetini çekme
+        const patientId = searchInput.value.trim();
+        let summaryText = null;
+
+        if (older.id && newer.id) {
+            try {
+                const compareRes = await fetch(
+                    `http://127.0.0.1:8000/compare/${encodeURIComponent(patientId)}?first_id=${older.id}&second_id=${newer.id}`
+                );
+                if (compareRes.ok) {
+                    const compareData = await compareRes.json();
+                    summaryText = compareData.summary || compareData.ozet || compareData.comparison_summary || compareData.message || (typeof compareData === 'string' ? compareData : null);
+                }
+            } catch (err) {
+                console.warn("Compare endpoint yanıt vermedi, yerel özet kullanılıyor:", err);
+            }
+        }
+
+        if (summaryText) {
+            comparisonSummary.innerHTML = `📊 <strong>Karşılaştırma Özeti:</strong> ${summaryText}`;
         } else {
-            comparisonSummary.innerHTML = `📊 <strong>Karşılaştırma Özeti:</strong> Önceki kontrolde <strong>${olderClass} (%${olderConf})</strong> saptanırken, sonraki kontrolde <strong>${newerClass} (%${newerConf})</strong> sınıfına geçiş gözlemlenmiştir. Uzman hekim değerlendirmesi önerilir.`;
+            const diff = (newerConf - olderConf).toFixed(1);
+            const diffSign = diff > 0 ? `+${diff}` : `${diff}`;
+            comparisonSummary.innerHTML = olderClass === newerClass
+                ? `📊 <strong>Karşılaştırma Özeti:</strong> Her iki kontrolde de <strong>${newerClass}</strong> sınıfı tespit edilmiştir. Model güven oranındaki değişim: <strong>%${diffSign}</strong>.`
+                : `📊 <strong>Karşılaştırma Özeti:</strong> Önceki kontrolde <strong>${olderClass} (%${olderConf})</strong> saptanırken, sonraki kontrolde <strong>${newerClass} (%${newerConf})</strong> sınıfına geçiş gözlemlenmiştir. Uzman hekim değerlendirmesi önerilir.`;
         }
 
         comparisonPanel.classList.remove('hidden');
         comparisonPanel.scrollIntoView({ behavior: 'smooth' });
-    });
-
-    btnCloseCompare.addEventListener('click', () => {
-        comparisonPanel.classList.add('hidden');
     });
 });

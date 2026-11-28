@@ -135,6 +135,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
             // Düşük Güven Skoru (Edge-Case) Uyarısı Kontrolü
             if (data.low_confidence_warning || data.guven_orani < 0.70) {
+                if (data.warning_message) {
+                    lowConfidenceBanner.innerHTML = `⚠️ <strong>Uzman Değerlendirmesi Uyarısı:</strong> ${data.warning_message}`;
+                }
                 lowConfidenceBanner.classList.remove('hidden');
             } else {
                 lowConfidenceBanner.classList.add('hidden');
