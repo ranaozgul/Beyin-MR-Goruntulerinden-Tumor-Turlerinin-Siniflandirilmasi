@@ -327,17 +327,6 @@ Frontend:
 http://127.0.0.1:5500
 ```
 
-### 6. Demo Hesapları
-
-| Rol | Kullanıcı | Şifre |
-|---|---|---|
-| 👨‍⚕️ Yetkili Hekim | `dr.rana` | `1234` |
-| 🧑 Hasta | `11111111110` | `123456` |
-
-**Uyarı:** Demo hesapları yalnızca yerel sunum ve test ortamı içindir. Gerçek kullanıcı hesaplarında kullanılmamalıdır.
-
----
-
 ## 🔮 Gelecek Geliştirmeler
 
 N3uro projesinin ilerleyen aşamalarında:
