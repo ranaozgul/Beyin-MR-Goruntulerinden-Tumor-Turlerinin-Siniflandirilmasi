@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>N3uro AI — Sistem Girişi</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <header class="navbar">
+        <div class="logo">N3uro <span>AI</span></div>
+        <span style="color: var(--text-muted); font-size: 0.85rem;">Beyin MR Tümör Sınıflandırma ve Karar Destek Sistemi</span>
+    </header>
+
+    <main class="login-wrapper">
+        <div class="login-header">
+            <h1>N3uro <span>AI</span> Klinik Portalı</h1>
+            <p>Devam etmek için yetki türünüze uygun giriş panelini kullanınız.</p>
+        </div>
+
+        <div id="login-error" class="alert-banner hidden"></div>
+
+        <div class="login-grid">
+            <!-- SOL KART: DOKTOR / UZMAN GİRİŞİ -->
+            <section class="login-card">
+                <div>
+                    <div class="login-card-header">
+                        <span class="role-icon">👨‍⚕️</span>
+                        <h2>Hekim / Uzman Girişi</h2>
+                    </div>
+                    <p class="role-desc">
+                        Yeni hasta kaydı oluşturma, MR görüntüsü yükleyip yapay zekâ analizi başlatma ve tüm hastaların geçmiş kayıtlarını T.C./Protokol No ile sorgulama yetkisi.
+                    </p>
+
+                    <form id="doctor-login-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
+                        <div class="form-group">
+                            <label for="doc-username">Hekim Kullanıcı Adı / Sicil No *</label>
+                            <input type="text" id="doc-username" placeholder="Örn: dr.n3uro" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="doc-password">Şifre *</label>
+                            <input type="password" id="doc-password" placeholder="••••••" required>
+                        </div>
+                        <button type="submit" class="btn-primary">Hekim Olarak Giriş Yap</button>
+                    </form>
+                </div>
+
+                <div class="demo-hint">
+                    <strong>Demo Hekim Bilgisi:</strong> Kullanıcı Adı: <code>dr.n3uro</code> | Şifre: <code>1234</code>
+                </div>
+            </section>
+
+            <!-- SAĞ KART: HASTA GİRİŞİ -->
+            <section class="login-card">
+                <div>
+                    <div class="login-card-header">
+                        <span class="role-icon">🧑‍💼</span>
+                        <h2>Hasta Girişi</h2>
+                    </div>
+                    <p class="role-desc">
+                        Yalnızca adınıza kayıtlı geçmiş MR analiz sonuçlarını, Grad-CAM ısı haritalarını ve önceki kontrollerinizin karşılaştırmasını görüntüleme yetkisi.
+                    </p>
+
+                    <form id="patient-login-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
+                        <div class="form-group">
+                            <label for="patient-login-id">T.C. Kimlik No / Hasta Protokol No *</label>
+                            <input type="text" id="patient-login-id" placeholder="Örn: HST-2026-001 veya 11 haneli T.C." required>
+                        </div>
+                        <div class="form-group">
+                            <label for="patient-login-name">Ad Soyad (Opsiyonel)</label>
+                            <input type="text" id="patient-login-name" placeholder="Örn: Ahmet Yılmaz">
+                        </div>
+                        <button type="submit" class="btn-secondary" style="width: 100%; padding: 0.75rem; font-size: 0.95rem;">Sonuçlarımı Görüntüle</button>
+                    </form>
+                </div>
+
+                <div class="demo-hint">
+                    <strong>Bilgi:</strong> Hasta girişinde yeni analiz yükleme ve başka hastaların kayıtlarını sorgulama kapalıdır.
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const loginError = document.getElementById('login-error');
+            const doctorForm = document.getElementById('doctor-login-form');
+            const patientForm = document.getElementById('patient-login-form');
+
+            // Demo yetkili hekim hesapları
+            const validDoctors = {
+                'dr.n3uro': { pass: '1234', fullName: 'Uzm. Dr. N3uro' },
+                'dr.rana':  { pass: '1234', fullName: 'Dr. Rana Özgül' },
+                'admin':    { pass: '1234', fullName: 'Sorumlu Hekim' }
+            };
+
+            function showLoginError(msg) {
+                loginError.innerText = `⚠️ ${msg}`;
+                loginError.classList.remove('hidden');
+            }
+
+            // 1. Hekim Girişi İşlemi
+            doctorForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const username = document.getElementById('doc-username').value.trim().toLowerCase();
+                const password = document.getElementById('doc-password').value.trim();
+
+                const doctor = validDoctors[username];
+                if (!doctor || doctor.pass !== password) {
+                    showLoginError("Hekim kullanıcı adı veya şifre hatalı.");
+                    return;
+                }
+
+                sessionStorage.setItem('n3uro_user', JSON.stringify({
+                    role: 'doctor',
+                    username: username,
+                    name: doctor.fullName
+                }));
+
+                window.location.href = 'index.html';
+            });
+
+            // 2. Hasta Girişi İşlemi
+            patientForm.addEventListener('submit', (e) => {
+                e.preventDefault();
+                const patientId = document.getElementById('patient-login-id').value.trim();
+                const patientName = document.getElementById('patient-login-name').value.trim();
+
+                if (!patientId) {
+                    showLoginError("Lütfen T.C. Kimlik No veya Hasta Protokol Numaranızı giriniz.");
+                    return;
+                }
+
+                sessionStorage.setItem('n3uro_user', JSON.stringify({
+                    role: 'patient',
+                    patient_id: patientId,
+                    name: patientName || patientId
+                }));
+
+                // Hasta doğrudan kendi geçmiş analiz ekranına yönlendirilir
+                window.location.href = 'timeline.html';
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,4 +1,13 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const rawUser = sessionStorage.getItem('n3uro_user');
+    if (!rawUser) return;
+    const currentUser = JSON.parse(rawUser);
+
+    const pageTitle = document.getElementById('timeline-page-title');
+    const pageDesc = document.getElementById('timeline-page-desc');
+    const doctorSearchSection = document.getElementById('doctor-search-section');
+    const patientLockNotice = document.getElementById('patient-lock-notice');
+
     const searchInput = document.getElementById('search-patient-id');
     const btnSearch = document.getElementById('btn-search-history');
     const patientHeaderInfo = document.getElementById('patient-header-info');
@@ -13,26 +22,53 @@ document.addEventListener('DOMContentLoaded', () => {
 
     let currentRecords = [];
     let selectedIndices = [];
+    let activePatientId = '';
 
-    // Arama Butonu veya Enter Tuşu ile Sorgulama
-    btnSearch.addEventListener('click', fetchPatientHistory);
-    searchInput.addEventListener('keypress', (e) => {
-        if (e.key === 'Enter') fetchPatientHistory();
-    });
+    // ROL BAZLI EKRAN YAPILANDIRMASI
+    if (currentUser.role === 'doctor') {
+        doctorSearchSection.classList.remove('hidden');
+        patientLockNotice.classList.add('hidden');
+        timelineContainer.innerHTML = `
+            <p style="color: var(--text-muted); text-align: center; padding: 1.5rem 0;">
+                Sorgulama yapmak için yukarıdaki kutuya T.C. Kimlik veya Hasta Protokol No yazıp <strong>Geçmişi Getir</strong> butonuna tıklayınız.
+            </p>
+        `;
 
-    async function fetchPatientHistory() {
-        const patientId = searchInput.value.trim();
+        btnSearch.addEventListener('click', () => {
+            fetchPatientHistory(searchInput.value.trim());
+        });
+
+        searchInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') fetchPatientHistory(searchInput.value.trim());
+        });
+    } else {
+        // HASTA ROLÜ: Arama kutusu tamamen kapalı, yalnızca kendi kayıtları otomatik çekilir
+        doctorSearchSection.classList.add('hidden');
+        patientLockNotice.classList.remove('hidden');
+        pageTitle.innerText = "Geçmiş MR Analizlerim ve Kontrol Karşılaştırması";
+        pageDesc.innerText = "Adınıza kayıtlı tüm beyin MR tarama geçmişiniz aşağıda kronolojik sırayla listelenmektedir.";
+
+        fetchPatientHistory(currentUser.patient_id);
+    }
+
+    async function fetchPatientHistory(patientId) {
         if (!patientId) {
-            timelineContainer.innerHTML = `<div class="alert-banner">⚠️ Lütfen sorgulamak için bir Hasta Protokol No giriniz.</div>`;
+            timelineContainer.innerHTML = `<div class="alert-banner">⚠️ Lütfen sorgulamak için bir T.C. Kimlik / Protokol No giriniz.</div>`;
             return;
         }
 
-        // Ekranı sıfırla
+        // Güvenlik Kontrolü: Hasta başka bir ID sorgulayamaz
+        if (currentUser.role === 'patient' && patientId !== currentUser.patient_id) {
+            timelineContainer.innerHTML = `<div class="alert-banner">⛔ Yetkisiz Erişim: Yalnızca kendi analiz kayıtlarınızı görüntüleyebilirsiniz.</div>`;
+            return;
+        }
+
+        activePatientId = patientId;
         selectedIndices = [];
         updateCompareToolbar();
         comparisonPanel.classList.add('hidden');
         patientHeaderInfo.classList.add('hidden');
-        timelineContainer.innerHTML = `<p style="color: var(--text-muted);">⏳ <strong>${patientId}</strong> protokol numaralı hastanın geçmiş kayıtları getiriliyor...</p>`;
+        timelineContainer.innerHTML = `<p style="color: var(--text-muted);">⏳ <strong>${patientId}</strong> numaralı kayda ait geçmiş analizler getiriliyor...</p>`;
 
         try {
             const response = await fetch(`http://127.0.0.1:8000/history/${encodeURIComponent(patientId)}`);
@@ -48,23 +84,21 @@ document.addEventListener('DOMContentLoaded', () => {
                 compareToolbar.classList.add('hidden');
                 timelineContainer.innerHTML = `
                     <p style="color: var(--text-muted); text-align: center; padding: 2rem 0;">
-                        <strong>${patientId}</strong> protokol numarasına ait geçmiş analiz kaydı bulunamadı.
+                        <strong>${patientId}</strong> numarasına ait geçmiş analiz kaydı bulunamadı.
                     </p>
                 `;
                 return;
             }
 
-            // İlk kayıttan hasta kimlik özetini göster
             const first = currentRecords[0];
             patientHeaderInfo.innerHTML = `
-                <div><strong>Protokol No:</strong> ${first.patient_id || patientId}</div>
-                <div><strong>Hasta Adı:</strong> ${first.patient_name || 'Belirtilmedi'}</div>
+                <div><strong>T.C. / Protokol No:</strong> ${first.patient_id || patientId}</div>
+                <div><strong>Hasta Adı:</strong> ${first.patient_name || currentUser.name || 'Belirtilmedi'}</div>
                 <div><strong>Yaş / Cinsiyet:</strong> ${first.patient_age ? first.patient_age + ' Yaş' : '-'} / ${first.patient_gender || '-'}</div>
                 <div><strong>Toplam Kayıt:</strong> ${currentRecords.length} Analiz</div>
             `;
             patientHeaderInfo.classList.remove('hidden');
 
-            // En az 2 kayıt varsa karşılaştırma çubuğunu göster
             if (currentRecords.length >= 2) {
                 compareToolbar.classList.remove('hidden');
             } else {
@@ -78,7 +112,7 @@ document.addEventListener('DOMContentLoaded', () => {
             compareToolbar.classList.add('hidden');
             timelineContainer.innerHTML = `
                 <div class="alert-banner">
-                    ⚠️ Hasta kayıtları çekilirken hata oluştu. Backend (/history/{patient_id}) bağlantısını kontrol ediniz.
+                    ⚠️ Geçmiş kayıtlar çekilirken hata oluştu. Backend (/history/{patient_id}) bağlantısını kontrol ediniz.
                 </div>
             `;
         }
@@ -137,7 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
             timelineContainer.appendChild(itemCard);
         });
 
-        // Checkbox seçimlerini dinle (En fazla 2 kayıt seçilebilir)
         const checkboxes = document.querySelectorAll('.compare-checkbox');
         checkboxes.forEach(cb => {
             cb.addEventListener('change', (e) => {
@@ -162,7 +195,6 @@ document.addEventListener('DOMContentLoaded', () => {
         btnCompare.disabled = selectedIndices.length !== 2;
     }
 
-    // Seçilen 2 Analizi Yan Yana Karşılaştırma (FR-4)
     btnCompare.addEventListener('click', async () => {
         if (selectedIndices.length !== 2) return;
 
@@ -199,14 +231,11 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
         `;
 
-        // Backend /compare/{patient_id} uç noktasından hazır karşılaştırma özetini çekme
-        const patientId = searchInput.value.trim();
         let summaryText = null;
-
-        if (older.id && newer.id) {
+        if (older.id && newer.id && activePatientId) {
             try {
                 const compareRes = await fetch(
-                    `http://127.0.0.1:8000/compare/${encodeURIComponent(patientId)}?first_id=${older.id}&second_id=${newer.id}`
+                    `http://127.0.0.1:8000/compare/${encodeURIComponent(activePatientId)}?first_id=${older.id}&second_id=${newer.id}`
                 );
                 if (compareRes.ok) {
                     const compareData = await compareRes.json();
@@ -229,5 +258,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
         comparisonPanel.classList.remove('hidden');
         comparisonPanel.scrollIntoView({ behavior: 'smooth' });
+    });
+
+    btnCloseCompare.addEventListener('click', () => {
+        comparisonPanel.classList.add('hidden');
     });
 });

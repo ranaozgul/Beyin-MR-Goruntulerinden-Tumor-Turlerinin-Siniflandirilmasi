@@ -5,15 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>N3uro - Beyin MR Tümör Sınıflandırma</title>
     <link rel="stylesheet" href="css/style.css">
+    <!-- Yetki ve Oturum Kontrolü -->
+    <script src="js/auth.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
     <header class="navbar">
         <div class="logo">N3uro <span>AI</span></div>
-        <nav>
-            <a href="index.html" class="active">Ana Analiz Paneli</a>
-            <a href="timeline.html">Geçmiş Analizler (Timeline)</a>
-        </nav>
+        <div class="nav-right">
+            <nav>
+                <a href="index.html" id="nav-analysis-link" class="active">Ana Analiz Paneli</a>
+                <a href="timeline.html">Geçmiş Analizler (Timeline)</a>
+            </nav>
+            <span id="user-role-badge" class="user-badge"></span>
+            <button id="btn-logout" class="btn-logout">Çıkış Yap</button>
+        </div>
     </header>
 
     <main class="container">
@@ -25,12 +31,11 @@
             <section class="card upload-card">
                 <h2>1. Hasta Bilgileri ve MR Yükleme</h2>
 
-                <!-- Hasta Bilgi Giriş Formu -->
                 <div class="patient-form">
                     <div class="form-row">
                         <div class="form-group">
-                            <label for="patient-id">Hasta Protokol No *</label>
-                            <input type="text" id="patient-id" placeholder="Örn: HST-2026-001" required>
+                            <label for="patient-id">T.C. Kimlik / Protokol No *</label>
+                            <input type="text" id="patient-id" placeholder="Örn: HST-2026-001 veya T.C." required>
                         </div>
                         <div class="form-group">
                             <label for="patient-name">Hasta Adı Soyadı *</label>
@@ -71,7 +76,7 @@
                 </div>
             </section>
 
-            <!-- 2. BÖLÜM: ANALİZ, XAI VE PDF RAPOR ALANI (FR-2, FR-3, FR-5, FR-6) -->
+            <!-- 2. BÖLÜM: ANALİZ, XAI VE PDF RAPOR ALANI -->
             <section class="card result-card hidden" id="report-content">
                 <div class="report-header" style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.75rem; margin-bottom: 1rem; display: flex; justify-content: space-between; align-items: center;">
                     <div>
@@ -81,16 +86,14 @@
                     <button id="btn-download-pdf" class="btn-secondary" data-html2canvas-ignore="true">📄 PDF Raporu İndir</button>
                 </div>
 
-                <!-- PDF Raporunda da Yer Alacak Hasta Künyesi -->
                 <div class="patient-summary-box">
-                    <div><strong>Protokol No:</strong> <span id="rep-patient-id">-</span></div>
+                    <div><strong>T.C. / Protokol No:</strong> <span id="rep-patient-id">-</span></div>
                     <div><strong>Hasta Adı:</strong> <span id="rep-patient-name">-</span></div>
                     <div><strong>Yaş / Cinsiyet:</strong> <span id="rep-patient-meta">-</span></div>
                     <div><strong>İşlem Süresi:</strong> <span id="processing-time">- ms</span></div>
                     <div class="full-span"><strong>Klinik Not:</strong> <span id="rep-clinical-note">-</span></div>
                 </div>
 
-                <!-- Düşük Güven Skoru (Edge-Case) Uyarısı -->
                 <div id="low-confidence-banner" class="warning-box hidden">
                     ⚠️ <strong>Düşük Güven Skoru Uyarısı:</strong> Model tahmin olasılığı eşik değerin (%70) altındadır. Meningeal sınır veya anatomik geçiş nedeniyle radyolojik doğrulama önerilir.
                 </div>
@@ -100,7 +103,6 @@
                     <p style="margin: 0.2rem 0;">Güven Skoru: <strong id="confidence-score">-%</strong></p>
                 </div>
 
-                <!-- Orijinal MR ve Grad-CAM Yan Yana Gösterim -->
                 <div class="image-comparison">
                     <div class="img-box">
                         <h4>Orijinal MR</h4>
@@ -112,7 +114,6 @@
                     </div>
                 </div>
 
-                <!-- Tıbbi Bilgilendirme ve Yasal Uyarı -->
                 <div class="info-box">
                     <h4 style="margin-top: 0;">Tıbbi Bilgilendirme</h4>
                     <p id="medical-info-text">Analiz yapıldıktan sonra tümör türüne ait ayrıntılı bilgi burada görüntülenecektir.</p>

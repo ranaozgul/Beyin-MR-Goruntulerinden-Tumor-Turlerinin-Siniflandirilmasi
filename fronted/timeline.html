@@ -3,29 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>N3uro - Hasta Bazlı Analiz Geçmişi (Timeline)</title>
+    <title>N3uro - Analiz Geçmişi (Timeline)</title>
     <link rel="stylesheet" href="css/style.css">
+    <!-- Yetki ve Oturum Kontrolü -->
+    <script src="js/auth.js"></script>
 </head>
 <body>
     <header class="navbar">
         <div class="logo">N3uro <span>AI</span></div>
-        <nav>
-            <a href="index.html">Ana Analiz Paneli</a>
-            <a href="timeline.html" class="active">Geçmiş Analizler (Timeline)</a>
-        </nav>
+        <div class="nav-right">
+            <nav>
+                <a href="index.html" id="nav-analysis-link">Ana Analiz Paneli</a>
+                <a href="timeline.html" class="active">Geçmiş Analizler (Timeline)</a>
+            </nav>
+            <span id="user-role-badge" class="user-badge"></span>
+            <button id="btn-logout" class="btn-logout">Çıkış Yap</button>
+        </div>
     </header>
 
     <main class="container">
         <section class="card">
-            <h2>Hasta Analiz Geçmişi ve Karşılaştırma Paneli (FR-4)</h2>
-            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
-                Geçmiş taramaları görüntülemek ve iki farklı tarihli MR analizini karşılaştırmak için <strong>Hasta Protokol Numarasını</strong> sorgulayınız.
+            <h2 id="timeline-page-title">Hasta Analiz Geçmişi ve Karşılaştırma Paneli</h2>
+            <p id="timeline-page-desc" style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1rem;">
+                Geçmiş taramaları görüntülemek ve iki farklı tarihli MR analizini karşılaştırmak için <strong>T.C. Kimlik / Hasta Protokol Numarasını</strong> sorgulayınız.
             </p>
 
-            <!-- Hasta Protokol No Arama Çubuğu -->
-            <div class="search-bar">
-                <input type="text" id="search-patient-id" placeholder="Hasta Protokol No giriniz (Örn: HST-2026-001)">
+            <!-- YALNIZCA DOKTOR GİRİŞİNDE GÖRÜNEN ARAMA ÇUBUĞU -->
+            <div id="doctor-search-section" class="search-bar hidden">
+                <input type="text" id="search-patient-id" placeholder="T.C. Kimlik No veya Hasta Protokol No giriniz (Örn: HST-2026-001)">
                 <button id="btn-search-history" class="btn-primary">🔍 Geçmişi Getir</button>
+            </div>
+
+            <!-- YALNIZCA HASTA GİRİŞİNDE GÖRÜNEN GÜVENLİK BİLGİSİ -->
+            <div id="patient-lock-notice" class="patient-lock-notice hidden">
+                🔒 Kişisel Veri Güvenliği: Hasta yetkisiyle giriş yaptığınız için yalnızca kendi T.C. / Protokol numaranıza ait geçmiş analizler listelenmektedir.
             </div>
 
             <!-- Seçilen Hastanın Özet Başlığı -->
@@ -48,11 +59,7 @@
             </div>
 
             <!-- Dinamik Zaman Çizelgesi Listesi -->
-            <div id="timeline-container" class="timeline-list">
-                <p style="color: var(--text-muted); text-align: center; padding: 1.5rem 0;">
-                    Sorgulama yapmak için yukarıdaki kutuya Hasta Protokol No yazıp <strong>Geçmişi Getir</strong> butonuna tıklayınız.
-                </p>
-            </div>
+            <div id="timeline-container" class="timeline-list"></div>
         </section>
     </main>
 
