@@ -1,165 +1,286 @@
-# 🧠 N3uro | Beyin MR Görüntülerinden Tümör Türlerinin Sınıflandırılması
+# 🧠 N3uro
 
-**N3uro**, Fırat Üniversitesi Bilgisayar Mühendisliği Bölümü Tasarım Dersi kapsamında geliştirilen, beyin MR görüntülerinin derin öğrenme yöntemleriyle analiz edilmesini amaçlayan web tabanlı bir karar destek sistemi projesidir.
+### Explainable AI Powered Brain MRI Tumor Classification System
 
-Projenin temel amacı, beyin MR görüntülerinden tümör sınıflandırması yapmak ve modelin tahminlerini **Grad-CAM (Gradient-weighted Class Activation Mapping)** ısı haritalarıyla görselleştirerek Açıklanabilir Yapay Zekâ (Explainable AI - XAI) yaklaşımını sisteme entegre etmektir.
+<p align="center">
+  **Beyin MR Görüntülerinden Derin Öğrenme ile Tümör Sınıflandırılması**
+  <br/>
+  Fırat Üniversitesi · Bilgisayar Mühendisliği · Tasarım Dersi Projesi
+</p>
 
-Transfer Learning yaklaşımıyla eğitilmesi planlanan derin öğrenme modelleri sayesinde görüntü sınıflandırma performansının değerlendirilmesi ve modelin tahminlerinde etkili olan görüntü bölgelerinin görsel olarak incelenmesi hedeflenmektedir.
+<p align="center">
+  <img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+  <img src="https://img.shields.io/badge/PyTorch-EE4C2C?style=for-the-badge&logo=pytorch&logoColor=white" />
+  <img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+  <img src="https://img.shields.io/badge/Supabase-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white" />
+  <img src="https://img.shields.io/badge/JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black" />
+</p>
 
-> **Proje türü:** Akademik Tasarım Dersi Projesi  
-> **Takım:** N3uro  
-> **Geliştirme alanları:** Derin Öğrenme, Bilgisayarlı Görü, Açıklanabilir Yapay Zekâ ve Web Tabanlı Karar Destek Sistemleri
+<p align="center">
+  <img src="https://img.shields.io/badge/Deep%20Learning-ResNet18-7B61FF?style=flat-square" />
+  <img src="https://img.shields.io/badge/XAI-Grad--CAM-00BFA6?style=flat-square" />
+  <img src="https://img.shields.io/badge/Status-Academic%20Project-8A63D2?style=flat-square" />
+</p>
 
 ---
 
-## 🎯 Projenin Amaçları
+## 🌌 Proje Hakkında
 
-- Beyin MR görüntülerini derin öğrenme yöntemleriyle sınıflandırmak.
-- Transfer Learning kullanarak önceden eğitilmiş CNN modellerinin performansını değerlendirmek.
-- Grad-CAM ile modelin tahminlerinde etkili olan görüntü bölgelerini görselleştirmek.
-- Modeli web tabanlı bir arayüz üzerinden kullanılabilir hâle getirmek.
-- Analiz sonuçlarının kaydedilmesi ve raporlanması için uygun bir altyapı oluşturmak.
-- Sınıflandırma performansını standart makine öğrenmesi metrikleriyle ölçmek.
+**N3uro**, beyin MR görüntülerini derin öğrenme yöntemleriyle analiz ederek tümör sınıflandırması gerçekleştiren ve modelin karar mekanizmasını Grad-CAM ısı haritalarıyla görselleştiren web tabanlı bir karar destek sistemidir.
 
-## 🔍 Temel Özellikler
+Proje, yalnızca sınıflandırma sonucu üretmeyi değil, aynı zamanda modelin tahmininde etkili olan görüntü bölgelerini görünür hâle getirmeyi amaçlayan **Açıklanabilir Yapay Zekâ (Explainable AI - XAI)** yaklaşımını temel alır.
 
-### 1. Görüntü Ön İşleme
-- MR görüntülerinin modele uygun formata dönüştürülmesi.
-- OpenCV ve NumPy ile görüntü işleme adımlarının uygulanması.
-- Görüntülerin modelin giriş boyutuna göre yeniden boyutlandırılması.
-- Eğitim aşamasında uygun veri artırma (Data Augmentation) tekniklerinin değerlendirilmesi.
+Transfer Learning yöntemiyle eğitilmiş ResNet18 mimarisi kullanılarak dört farklı sınıfta sınıflandırma gerçekleştirilir. FastAPI tabanlı backend, web arayüzü ve Supabase veritabanı entegrasyonu sayesinde analiz sonuçları kaydedilir, hasta geçmişi takip edilir ve farklı tarihlerdeki görüntüler karşılaştırılabilir.
 
-### 2. Derin Öğrenme ile Sınıflandırma
-- ResNet ve EfficientNet gibi önceden eğitilmiş CNN mimarilerinin değerlendirilmesi.
-- Transfer Learning yaklaşımıyla model eğitimi.
-- Sınıflandırma sonuçlarının Accuracy, Precision, Recall ve F1-Score metrikleriyle değerlendirilmesi.
+> **Our Goal:** Making deep learning predictions more interpretable through visual explanations.
 
-### 3. Açıklanabilir Yapay Zekâ (XAI)
-- Grad-CAM yöntemiyle modelin tahminlerinde etkili olan görüntü bölgelerinin ısı haritası olarak gösterilmesi.
-- Tahmin sonuçlarının görsel olarak yorumlanmasının desteklenmesi.
+## 🎯 Projenin Temel Hedefleri
 
-### 4. Web Tabanlı Kullanıcı Arayüzü
-- MR görüntülerinin arayüz üzerinden yüklenmesi.
-- Backend API aracılığıyla görüntülerin analiz edilmesi.
-- Tahmin sonuçlarının ve Grad-CAM görsellerinin kullanıcıya sunulması.
+| Hedef | Açıklama |
+|---|---|
+| 🧠 Akıllı Sınıflandırma | Beyin MR görüntülerinden tümör türlerini belirlemek |
+| 🔬 Transfer Learning | Önceden eğitilmiş CNN mimarilerinden yararlanmak |
+| 🔥 Explainable AI | Grad-CAM ile modelin dikkat bölgelerini göstermek |
+| 🏥 Hasta Takibi | Hastaların analiz geçmişlerini kronolojik olarak incelemek |
+| 📊 Karşılaştırmalı Analiz | Farklı tarihlerdeki MR ve ısı haritalarını karşılaştırmak |
+| 📄 Raporlama | Analiz sonuçlarını PDF formatında sunmak |
 
-### 5. Analiz Geçmişi ve Raporlama
-- Supabase üzerinden analiz kayıtlarının yönetilmesine yönelik altyapı.
-- Önceki analiz sonuçlarının görüntülenebilmesi.
-- ReportLab kullanılarak PDF formatında rapor oluşturulması.
+---
 
-*Not: Özelliklerin kullanılabilirliği, ilgili geliştirme ve entegrasyon çalışmalarının tamamlanma durumuna bağlıdır.*
+## 🚀 Sistem Özellikleri
+
+### 01 · 🖼️ MRI Image Processing
+
+- OpenCV ve NumPy ile görüntü ön işleme.
+- Model giriş boyutuna uygun yeniden boyutlandırma.
+- Görüntü renk ve doku kontrolleri.
+- En-boy oranı ve merkez bölge yoğunluğu doğrulaması.
+- MR dışı ve ekran görüntüsü niteliğindeki geçersiz girdilerin reddedilmesi.
+- Geçersiz görüntüler için HTTP 400 yanıtı.
+
+### 02 · 🧠 Deep Learning Classification
+
+Projede Transfer Learning yaklaşımıyla eğitilmiş **ResNet18** mimarisi kullanılmaktadır.
+
+Modelin sınıflandırdığı dört kategori:
+
+| Sınıf | Açıklama |
+|---|---|
+| Glioma | Gliom tümörü |
+| Meningioma | Menenjiyom |
+| No Tumor | Tümör bulunmayan görüntü |
+| Pituitary | Hipofiz tümörü |
+
+Model ağırlıkları `model.pth` dosyasında saklanmaktadır.
+
+### 03 · 🔥 Explainable AI - Grad-CAM
+
+Grad-CAM, modelin tahmininde etkili olan görüntü bölgelerini ısı haritası biçiminde görselleştirir.
+
+- Tahmin üzerinde etkili olan bölgelerin belirlenmesi.
+- Isı haritasının orijinal MR görüntüsüyle birleştirilmesi.
+- Sınıflandırma sonucunun görsel olarak yorumlanması.
+- Analiz sonuçlarıyla birlikte Grad-CAM çıktılarının saklanması.
+- Farklı tarihli ısı haritalarının karşılaştırılması.
+
+### 04 · 👨‍⚕️ Role-Based Access Control
+
+Sistemde iki farklı kullanıcı rolü bulunmaktadır.
+
+**Yetkili Hekim**
+
+- Hekim hesabıyla giriş yapma.
+- Hasta kayıtlarını oluşturma ve yönetme.
+- MR görüntülerini analiz etme.
+- Hasta analiz geçmişini görüntüleme.
+- Tarihsel analizleri karşılaştırma.
+
+**Hasta**
+
+- Hasta hesabıyla giriş yapma.
+- Kendisine ait analiz sonuçlarını görüntüleme.
+- Önceki analizlerini kronolojik olarak takip etme.
+
+Kullanıcı rolleri Supabase üzerindeki `doctors` ve `patients` tablolarıyla yönetilmektedir.
+
+### 05 · 📈 Patient Timeline & Comparison
+
+- 11 haneli T.C. Kimlik Numarası doğrulaması.
+- Hasta kayıtlarının kimlik numarası üzerinden ilişkilendirilmesi.
+- Kronolojik analiz geçmişi (Timeline).
+- Aynı hastaya ait farklı tarihlerdeki MR görüntülerinin incelenmesi.
+- İki farklı tarihe ait MR ve Grad-CAM çıktılarının yan yana karşılaştırılması.
+
+### 06 · 📑 PDF Reporting
+
+- Analiz sonuçlarının raporlanması.
+- MR ve Grad-CAM görsellerinin rapora eklenmesi.
+- HTML tabanlı içeriklerin PDF formatına dönüştürülmesi.
+- `html2pdf.js` ile PDF çıktısı oluşturulması.
 
 ---
 
 ## 🏗️ Sistem Mimarisi
 
-Proje, birbirinden bağımsız geliştirilebilen modüller üzerinden yapılandırılmıştır.
-
-```text
-MR Görüntüsü
-     │
-     ▼
-Görüntü Ön İşleme
-     │
-     ▼
-Derin Öğrenme Modeli
-(Transfer Learning)
-     │
-     ├──────────────► Sınıflandırma Sonucu
-     │
-     ▼
-Grad-CAM Görselleştirme
-     │
-     ▼
-FastAPI Backend
-     │
-     ▼
-Web Arayüzü
-     │
-     ├──────────────► Analiz Sonuçları
-     ├──────────────► Görsel Isı Haritası
-     └──────────────► Raporlama ve Geçmiş
+```mermaid
+flowchart TD
+    A["🧠 MR Görüntüsü"] --> B["Görüntü Doğrulama"]
+    B --> C["Görüntü Ön İşleme"]
+    C --> D["ResNet18 Modeli"]
+    D --> E["Sınıflandırma Sonucu"]
+    D --> F["Grad-CAM"]
+    F --> G["Isı Haritası"]
+    E --> H["FastAPI Backend"]
+    G --> H
+    H --> I["Supabase"]
+    H --> J["Web Arayüzü"]
+    I --> K["Hasta Geçmişi"]
+    J --> L["Analiz Sonuçları"]
+    J --> M["MR Karşılaştırma"]
+    J --> N["PDF Raporlama"]
 ```
 
-Veritabanı ve PDF raporlama modülleri, ilgili analiz ve kayıt iş akışlarıyla entegre edilecek şekilde tasarlanmıştır.
+### Teknolojik Mimari
 
-## 📂 Proje Dizin Yapısı
+| Katman | Teknoloji |
+|---|---|
+| Deep Learning | PyTorch, Torchvision |
+| Model | ResNet18 |
+| Image Processing | OpenCV, NumPy |
+| Explainable AI | Grad-CAM |
+| Backend | FastAPI, Uvicorn |
+| Frontend | HTML5, CSS3, JavaScript |
+| Visualization | Matplotlib |
+| Database | Supabase |
+| PDF Generation | html2pdf.js |
+| Evaluation | Scikit-learn |
+
+---
+
+## 📊 Model Performansı
+
+Model, 7. hafta kapsamında 720 test görüntüsü üzerinden değerlendirilmiştir.
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Accuracy-92.64%25-2E9D65?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Inference%20Time-28.25%20ms-3478C8?style=for-the-badge" />
+  <img src="https://img.shields.io/badge/Grad--CAM%20Focus-60.17%25-8855CC?style=for-the-badge" />
+</p>
+
+| Metrik | Sonuç |
+|---|---:|
+| Test Görüntüsü | 720 |
+| Genel Doğruluk (Accuracy) | **%92,64** |
+| Ortalama Çıkarım Süresi | **28,25 ms** |
+| Grad-CAM Merkez Beyin Dokusu Odak Tutarlılığı | **%60,17** |
+
+### Kullanılan Değerlendirme Metrikleri
+
+- **Accuracy:** Genel sınıflandırma doğruluğu.
+- **Precision:** Pozitif tahminlerin doğruluğu.
+- **Recall:** Gerçek pozitif örneklerin tespit oranı.
+- **F1-Score:** Precision ve Recall arasındaki harmonik ortalama.
+- **Confusion Matrix:** Sınıflandırma hatalarının dağılımı.
+
+📁 Performans grafikleri `docs/sunum_grafikleri/` klasöründe bulunmaktadır. Grafikler 300 DPI çözünürlükte hazırlanmıştır.
+
+> Not: Grad-CAM odak tutarlılığı, proje kapsamında kullanılan merkez beyin dokusu odak ölçümüne ait deneysel bir değerdir; klinik doğruluk veya tanısal güvenilirlik göstergesi değildir.
+
+---
+
+## 🛠️ Kullanılan Teknolojiler
+
+<p align="center">
+  <img src="https://skillicons.dev/icons?i=python,pytorch,opencv,fastapi,html,css,js" />
+</p>
+
+| Teknoloji | Kullanım Alanı |
+|---|---|
+| Python | Ana programlama dili |
+| PyTorch | Derin öğrenme ve model eğitimi |
+| Torchvision | ResNet18 ve görüntü dönüşümleri |
+| OpenCV | Görüntü işleme |
+| NumPy | Sayısal işlemler |
+| Scikit-learn | Model değerlendirme |
+| FastAPI | Backend API |
+| Supabase | Veritabanı ve kayıt yönetimi |
+| Matplotlib | Grafik ve görselleştirme |
+| html2pdf.js | PDF raporlama |
+
+### 📚 Veri Seti
+
+**Brain Tumor MRI Dataset**
+
+- Kaynak: Masoud Nickparvar
+- Platform: Kaggle
+- Görüntü sayısı: Yaklaşık 7.200
+- Sınıf sayısı: 4
+
+---
+
+## 📂 Proje Dosya Yapısı
 
 ```text
-Beyin-MR-Goruntulerinden-Tumor-Turlerinin-Siniflandirilmasi/
-│
-├── docs/
-│   └── Proje dokümanları ve gereksinim analizi
-│
-├── notebooks/
-│   └── Veri analizi, ön işleme ve model eğitimi
+N3uro/
 │
 ├── backend/
-│   └── FastAPI, API uç noktaları ve sunucu işlemleri
+│   ├── main.py
+│   ├── xai.py
+│   ├── model.pth
+│   ├── prepare_week9.py
+│   ├── test_week7.py
+│   └── test_week8.py
 │
-├── frontend/
-│   └── Kullanıcı arayüzü ve sonuç görüntüleme
+├── fronted/
+│   ├── login.html
+│   ├── index.html
+│   ├── timeline.html
+│   ├── css/
+│   └── js/
+│
+├── docs/
+│   └── sunum_grafikleri/
+│
+├── notebooks/
+│   └── Model eğitim ve veri analizi çalışmaları
+│
+├── demo_samples/
+│   └── Sunum örnekleri
 │
 ├── requirements.txt
-│   └── Python bağımlılıkları
-│
-├── .gitignore
-│
-└── README.md
+└── .gitignore
 ```
 
-*Dizin yapısı, depodaki gerçek dosya ve klasör adlarıyla uyumlu tutulmalıdır.*
+---
 
-## 🛠️ Teknolojiler
-
-| Kategori | Teknolojiler |
-|---|---|
-| Programlama Dili | Python |
-| Derin Öğrenme | PyTorch, Torchvision |
-| Görüntü İşleme | OpenCV, NumPy |
-| Model Değerlendirme | Scikit-learn |
-| Backend ve API | FastAPI, Uvicorn |
-| Veritabanı | Supabase |
-| PDF Raporlama | ReportLab |
-| Veri Seti | Brain Tumor MRI Dataset |
-
-### Kullanılan Veri Seti
-
-Projede, Kaggle üzerinde yayımlanan **Brain Tumor MRI Dataset** veri setinin kullanılması planlanmaktadır.
-
-- **Kaynak:** Masoud Nickparvar
-- **Platform:** Kaggle
-- **Görüntü sayısı:** Yaklaşık 7.200 görüntü
-
-Veri setinin güncel sürümü, sınıf dağılımları ve lisans koşulları model eğitimi öncesinde doğrulanmalıdır.
-
-## 🚀 Kurulum
+## ⚙️ Kurulum ve Çalıştırma
 
 ### Gereksinimler
 
-- Python 3.10 veya proje bağımlılıklarıyla uyumlu bir Python sürümü
+- Python 3.10 veya uyumlu sürüm
 - Git
-- Gerekli Python kütüphaneleri
-- Model eğitimi için tercihen GPU destekli bir ortam
+- Supabase hesabı
+- Gerekli Python paketleri
+- `model.pth` model ağırlıkları
 
-### 1. Depoyu Klonlayın
+### 1. Repository'yi Klonlayın
 
 ```bash
 git clone https://github.com/ranaozgul/Beyin-MR-Goruntulerinden-Tumor-Turlerinin-Siniflandirilmasi.git
+
 cd Beyin-MR-Goruntulerinden-Tumor-Turlerinin-Siniflandirilmasi
 ```
 
 ### 2. Sanal Ortam Oluşturun
 
-Windows:
+**Windows**
 
 ```bash
 python -m venv .venv
 .venv\Scripts\activate
 ```
 
-Linux / macOS:
+**Linux / macOS**
 
 ```bash
 python3 -m venv .venv
@@ -172,67 +293,96 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Backend Sunucusunu Başlatın
+### 4. Backend'i Başlatın
 
-Projenin `backend` dizininde `main.py` dosyası bulunduğu ve uygulama bu dosya üzerinden başlatılacak şekilde yapılandırıldığı takdirde:
+Proje kök dizininde:
+
+```bash
+python backend/main.py
+```
+
+Alternatif:
 
 ```bash
 cd backend
 uvicorn main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-API dokümantasyonu, FastAPI'nin varsayılan yapılandırması kullanılıyorsa aşağıdaki adreste görüntülenebilir:
+API dokümantasyonu:
 
-- Swagger UI: http://127.0.0.1:8000/docs
+- Swagger: http://127.0.0.1:8000/docs
 - ReDoc: http://127.0.0.1:8000/redoc
 
-### 5. Frontend'i Çalıştırın
+### 5. Frontend'i Başlatın
 
-Frontend dosyalarını, kullanılan mimariye uygun bir yerel web sunucusu üzerinden çalıştırın. Backend API adresinin frontend yapılandırmasıyla eşleştiğinden emin olun.
+Proje kök dizininde:
 
-> **Önemli:** Kurulum komutları, gerçek dosya adları ve uygulama giriş noktaları doğrulandıktan sonra kesinleştirilmelidir. `main.py`, model ağırlıkları ve gerekli ortam değişkenleri henüz mevcut değilse uygulama doğrudan çalışmayabilir.
+```bash
+python -m http.server 5500 --directory fronted
+```
 
-## 📊 Model Değerlendirme
+Frontend:
 
-Model performansının yalnızca doğruluk oranıyla değerlendirilmesi yerine aşağıdaki metriklerin birlikte incelenmesi hedeflenmektedir:
+```text
+http://127.0.0.1:5500
+```
 
-- **Accuracy:** Doğru sınıflandırılan örneklerin tüm örneklere oranı.
-- **Precision:** Tahmin edilen bir sınıftaki örneklerin ne kadarının doğru olduğu.
-- **Recall:** Gerçek sınıfa ait örneklerin ne kadarının doğru tespit edildiği.
-- **F1-Score:** Precision ve Recall değerlerinin harmonik ortalaması.
-- **Confusion Matrix:** Sınıflar arasındaki doğru ve yanlış tahminlerin dağılımı.
+### 6. Demo Hesapları
 
-Model sonuçları, test veri seti üzerinde elde edilen gerçek ölçümlerle raporlanacaktır.
+| Rol | Kullanıcı | Şifre |
+|---|---|---|
+| 👨‍⚕️ Yetkili Hekim | `dr.rana` | `1234` |
+| 🧑 Hasta | `11111111110` | `123456` |
 
-## 👥 Takım Üyeleri
-
-**Takım Adı:** N3uro
-
-| Takım Üyesi | Sorumluluk Alanı |
-|---|---|
-| **Rana ÖZGÜL** — | Backend mimarisi, FastAPI, veritabanı entegrasyonu, API geliştirme ve raporlama |
-| **Firdevs KARA** | Veri seti analizi, görüntü ön işleme, veri artırma, CNN model eğitimi ve Grad-CAM |
-| **Esma AÇARLAR** | Frontend tasarımı, API-arayüz entegrasyonu ve sistem entegrasyonu |
-
-## 🔮 Gelecek Geliştirmeler
-
-- Farklı CNN mimarilerinin performans karşılaştırmalarının yapılması.
-- Modelin farklı veri setleri üzerindeki genelleme performansının incelenmesi.
-- Grad-CAM görselleştirmelerinin kullanıcı arayüzüne entegre edilmesi.
-- Analiz geçmişi ve PDF raporlama modüllerinin tamamlanması.
-- Model performansının farklı metrikler ve hata analizleriyle ayrıntılı biçimde raporlanması.
-
-## ⚠️ Akademik ve Tıbbi Kullanım Uyarısı
-
-Bu proje, Fırat Üniversitesi Bilgisayar Mühendisliği Bölümü Tasarım Dersi kapsamında eğitim ve araştırma amacıyla geliştirilmektedir.
-
-Sistem tarafından üretilen sınıflandırma sonuçları deneysel niteliktedir. Bu proje klinik olarak doğrulanmış bir tıbbi cihaz değildir ve **doktor değerlendirmesinin, tıbbi teşhisin veya profesyonel sağlık hizmetlerinin yerine kullanılamaz.** Grad-CAM görselleri de tek başına bir tümörün varlığını, konumunu veya türünü kesin olarak kanıtlamaz.
-
-## 📄 Lisans ve Veri Kullanımı
-
-Proje kapsamında kullanılan veri setinin lisans koşulları ve kullanım hakları, veri kaynağının belirlediği şartlara tabidir. Projenin açık kaynak olarak dağıtılması planlanıyorsa uygun bir yazılım lisansı ayrıca belirtilmelidir.
+**Uyarı:** Demo hesapları yalnızca yerel sunum ve test ortamı içindir. Gerçek kullanıcı hesaplarında kullanılmamalıdır.
 
 ---
 
-**N3uro Team**  
-Fırat Üniversitesi — Bilgisayar Mühendisliği
+## 🔮 Gelecek Geliştirmeler
+
+N3uro projesinin ilerleyen aşamalarında:
+
+- 🧬 DICOM formatında tıbbi görüntü desteği.
+- 🧠 3D NIfTI görüntüleri ve kesit analizi.
+- 🔬 CNN ve Vision Transformer (ViT) mimarilerinin karşılaştırılması.
+- 🏥 Hastane PACS sistemleriyle entegrasyon.
+- 📊 Farklı veri setlerinde genelleme performansı analizi.
+- 🔥 Farklı XAI yöntemlerinin karşılaştırılması.
+
+---
+
+## 👥 N3uro Team
+
+| Takım Üyesi | Sorumluluk |
+|---|---|
+| **Rana ÖZGÜL** | Backend mimarisi, FastAPI, veritabanı entegrasyonu, API geliştirme ve raporlama |
+| **Firdevs KARA** | Veri seti analizi, görüntü ön işleme, veri artırma, CNN model eğitimi ve Grad-CAM |
+| **Esma AÇARLAR** | Frontend tasarımı, API-arayüz entegrasyonu ve sistem entegrasyonu |
+
+<p align="center">
+  **Fırat Üniversitesi**
+  <br/>
+  Bilgisayar Mühendisliği Bölümü
+  <br/>
+  Akademik Tasarım Dersi Projesi
+</p>
+
+---
+
+## ⚠️ Akademik ve Tıbbi Kullanım Uyarısı
+
+N3uro, eğitim ve araştırma amacıyla geliştirilmiş akademik bir projedir. Klinik olarak doğrulanmış bir tıbbi cihaz değildir.
+
+Sistem sonuçları deneysel niteliktedir ve doktor değerlendirmesinin, tıbbi teşhisin veya profesyonel sağlık hizmetlerinin yerine kullanılamaz. Grad-CAM görselleri modelin dikkat bölgelerini gösterir; tek başına tümörün varlığını, konumunu veya türünü kesin olarak kanıtlamaz.
+
+## 📄 Lisans ve Veri Kullanımı
+
+Projede kullanılan veri setinin lisans ve kullanım koşulları, veri kaynağının belirlediği şartlara tabidir. Yazılımın açık kaynak dağıtımı için uygun lisans ayrıca belirtilmelidir.
+
+---
+
+<p align="center">
+  **🧠 N3uro — Making AI Decisions More Explainable.**
+  <br/>
+  Made with 💜 by N3uro Team
+</p>
