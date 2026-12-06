@@ -353,7 +353,7 @@ N3uro projesinin ilerleyen aşamalarında:
   <br/>
   Bilgisayar Mühendisliği Bölümü
   <br/>
-  Akademik Tasarım Dersi Projesi
+  Bilgisayar Mühendisliği Tasarım Dersi Projesi
 </p>
 
 ---
