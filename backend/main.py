@@ -175,7 +175,7 @@ async def patient_login(payload: PatientLoginRequest):
 CLASSES = ["Glioma", "Meningioma", "No Tumor", "Pituitary"]
 ALLOWED_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 ALLOWED_CONTENT_TYPES = {"image/jpeg", "image/png", "image/jpg"}
-INVALID_IMAGE_THRESHOLD = 0.40   # FR-1: %40 altı MR dışı/geçersiz girdi reddi
+INVALID_IMAGE_THRESHOLD = 0.55   # FR-1: %55 altı MR dışı/geçersiz girdi reddi
 LOW_CONFIDENCE_THRESHOLD = 0.70  # Hafta 8: %70 altı sınır durum (edge-case) uyarısı
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "model.pth")
@@ -224,7 +224,7 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
             detail="Görüntü çözünürlüğü analiz için çok düşük (en az 64x64 piksel olmalıdır)."
         )
 
-    # 1. En-boy oranı kontrolü (geniş ekran görüntüsü / kod kesiti reddi)
+    # 1. En-boy oranı kontrolü
     aspect_ratio = width / float(height)
     if aspect_ratio < 0.60 or aspect_ratio > 1.65:
         raise HTTPException(
@@ -232,43 +232,45 @@ def validate_mri_image(file: UploadFile, image_bytes: bytes) -> Image.Image:
             detail="Görüntü boyut oranları standart beyin MR kesitiyle uyuşmuyor. Lütfen geçerli bir MR görüntüsü yükleyin."
         )
 
-    # 2. Renk ve genel kontrast kontrolü
+    # 2. Renk ve koyu tema arayüzlerdeki renkli yazı/etiket kontrolü
     b, g, r = cv2.split(cv_img.astype(np.float32))
     color_diff = (np.mean(np.abs(r - g)) + np.mean(np.abs(r - b)) + np.mean(np.abs(g - b))) / 3.0
-    gray_img = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)
-    gray_std = np.std(gray_img)
+    channel_spread = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
+    saturated_pixel_ratio = float(np.mean(channel_spread > 25.0))
 
-    if color_diff > 18.0:
+    if color_diff > 18.0 or saturated_pixel_ratio > 0.004:
         raise HTTPException(
             status_code=400,
-            detail="Yüklenen görsel renkli bir fotoğraf gibi görünüyor. Lütfen yalnızca gri tonlamalı beyin MR görüntüsü yükleyin."
+            detail="Yüklenen görsel renkli öğeler içeriyor. Lütfen yalnızca gri tonlamalı beyin MR görüntüsü yükleyin."
         )
 
+    # 3. Kontrast ve üst köşe arka plan kontrolü
+    gray_img = cv2.cvtColor(cv_img, cv2.COLOR_BGR2GRAY)
+    gray_std = np.std(gray_img)
     if gray_std < 10.0:
         raise HTTPException(
             status_code=400,
             detail="Görüntü çok düşük kontrasta sahip veya boş. Geçerli bir beyin MR kesiti yükleyin."
         )
 
-    # 3. Üst köşe arka plan kontrolü (beyaz arka planlı belge/grafik reddi)
     ch, cw = max(10, height // 10), max(10, width // 10)
-    top_left_mean = float(np.mean(gray_img[:ch, :cw]))
-    top_right_mean = float(np.mean(gray_img[:ch, -cw:]))
-    if (top_left_mean + top_right_mean) / 2.0 > 75.0:
+    top_corner_mean = float((np.mean(gray_img[:ch, :cw]) + np.mean(gray_img[:ch, -cw:])) / 2.0)
+    if top_corner_mean > 65.0:
         raise HTTPException(
             status_code=400,
             detail="Yüklenen görsel geçerli bir beyin MR kesiti değil (arka plan yapısı MR formatıyla uyuşmuyor)."
         )
 
-    # 4. Merkez anatomik doku ve orta-ton kontrolü (siyah arka planlı terminal/yazı ekran görüntüsü reddi)
+    # 4. Anatomik merkez doku ve üst köşe–merkez parlaklık farkı (koyu tema tablo/ekran görüntüsü reddi)
     center_crop = gray_img[height // 4 : 3 * height // 4, width // 4 : 3 * width // 4]
+    center_mean = float(np.mean(center_crop))
     center_tissue_ratio = float(np.mean(center_crop > 20))
     midtone_ratio = float(np.mean((gray_img >= 25) & (gray_img <= 190)))
 
-    if center_tissue_ratio < 0.45 or midtone_ratio < 0.20:
+    if center_tissue_ratio < 0.45 or midtone_ratio < 0.20 or (center_mean - top_corner_mean) < 15.0:
         raise HTTPException(
             status_code=400,
-            detail="Yüklenen görselde beyin dokusu yapısı tespit edilemedi. Lütfen metin veya ekran görüntüsü yerine beyin MR kesiti yükleyin."
+            detail="Yüklenen görselde beyin dokusu yapısı tespit edilemedi. Lütfen ekran görüntüsü veya tablo yerine beyin MR kesiti yükleyin."
         )
 
     return Image.open(io.BytesIO(image_bytes)).convert("RGB")
