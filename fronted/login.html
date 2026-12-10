@@ -35,13 +35,13 @@
                     <form id="doctor-login-form" style="display: flex; flex-direction: column; gap: 0.85rem;">
                         <div class="form-group">
                             <label for="doc-username">Hekim Kullanıcı Adı / Sicil No *</label>
-                            <input type="text" id="doc-username" placeholder="Örn: dr.n3uro" required>
+                            <input type="text" id="doc-username" placeholder="Örn: dr.esma" required>
                         </div>
                         <div class="form-group">
                             <label for="doc-password">Şifre *</label>
                             <input type="password" id="doc-password" placeholder="••••••" required>
                         </div>
-                        <button type="submit" class="btn-primary">Hekim Olarak Giriş Yap</button>
+                        <button type="submit" id="btn-doctor-login" class="btn-primary">Hekim Olarak Giriş Yap</button>
                     </form>
                 </div>
 
@@ -85,44 +85,60 @@
         document.addEventListener('DOMContentLoaded', () => {
             const loginError = document.getElementById('login-error');
             const doctorForm = document.getElementById('doctor-login-form');
+            const btnDoctorLogin = document.getElementById('btn-doctor-login');
             const patientForm = document.getElementById('patient-login-form');
-
-            // Demo yetkili hekim hesapları
-            const validDoctors = {
-                'dr.n3uro': { pass: '1234', fullName: 'Uzm. Dr. N3uro' },
-                'dr.rana':  { pass: '1234', fullName: 'Dr. Rana Özgül' },
-                'admin':    { pass: '1234', fullName: 'Sorumlu Hekim' }
-            };
 
             function showLoginError(msg) {
                 loginError.innerText = `⚠️ ${msg}`;
                 loginError.classList.remove('hidden');
             }
 
-            // 1. Hekim Girişi İşlemi
-            doctorForm.addEventListener('submit', (e) => {
+            // 1. Hekim Girişi İşlemi (Supabase / Backend Doğrulamalı)
+            doctorForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
+                loginError.classList.add('hidden');
+
                 const username = document.getElementById('doc-username').value.trim().toLowerCase();
                 const password = document.getElementById('doc-password').value.trim();
 
-                const doctor = validDoctors[username];
-                if (!doctor || doctor.pass !== password) {
-                    showLoginError("Hekim kullanıcı adı veya şifre hatalı.");
-                    return;
+                btnDoctorLogin.innerText = "⏳ Kimlik Doğrulanıyor...";
+                btnDoctorLogin.disabled = true;
+
+                try {
+                    const res = await fetch('http://127.0.0.1:8000/doctor/login', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username, password })
+                    });
+
+                    const data = await res.json();
+
+                    if (!res.ok) {
+                        showLoginError(data.detail || "Hekim kullanıcı adı veya şifre hatalı.");
+                        btnDoctorLogin.innerText = "Hekim Olarak Giriş Yap";
+                        btnDoctorLogin.disabled = false;
+                        return;
+                    }
+
+                    sessionStorage.setItem('n3uro_user', JSON.stringify({
+                        role: 'doctor',
+                        username: data.username || username,
+                        name: data.doctor_name || data.name || username
+                    }));
+
+                    window.location.href = 'index.html';
+                } catch (err) {
+                    showLoginError("Sunucuya bağlanılamadı. FastAPI sunucusunun (127.0.0.1:8000) çalıştığından emin olun.");
+                    btnDoctorLogin.innerText = "Hekim Olarak Giriş Yap";
+                    btnDoctorLogin.disabled = false;
                 }
-
-                sessionStorage.setItem('n3uro_user', JSON.stringify({
-                    role: 'doctor',
-                    username: username,
-                    name: doctor.fullName
-                }));
-
-                window.location.href = 'index.html';
             });
 
             // 2. Hasta Girişi İşlemi
             patientForm.addEventListener('submit', (e) => {
                 e.preventDefault();
+                loginError.classList.add('hidden');
+
                 const patientId = document.getElementById('patient-login-id').value.trim();
                 const patientName = document.getElementById('patient-login-name').value.trim();
 
@@ -137,7 +153,6 @@
                     name: patientName || patientId
                 }));
 
-                // Hasta doğrudan kendi geçmiş analiz ekranına yönlendirilir
                 window.location.href = 'timeline.html';
             });
         });

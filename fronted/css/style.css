@@ -365,3 +365,157 @@ body {
     font-size: 0.88rem;
     margin-bottom: 1.25rem;
 }
+
+/* --- DETAYLI TIBBİ BİLGİLENDİRME KARTI (FR-5) --- */
+
+.medical-details {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin: 0.75rem 0;
+}
+
+.med-title-badge {
+    display: inline-block;
+    background: rgba(56, 189, 248, 0.14);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 0.3rem 0.7rem;
+    border-radius: 6px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    align-self: flex-start;
+}
+
+.med-item {
+    background: rgba(255, 255, 255, 0.025);
+    border-left: 3px solid var(--accent);
+    padding: 0.55rem 0.85rem;
+    border-radius: 0 6px 6px 0;
+    font-size: 0.88rem;
+    line-height: 1.5;
+}
+
+.med-item strong {
+    color: var(--text-main);
+    display: block;
+    margin-bottom: 0.15rem;
+    font-size: 0.85rem;
+}
+
+.med-source-note {
+    display: block;
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.5rem;
+    margin-bottom: 0.35rem;
+}
+
+/* --- TIMELINE TIKLANABİLİR KAYIT DETAYLARI --- */
+
+.timeline-card {
+    border-left: 4px solid var(--accent);
+    background: rgba(255, 255, 255, 0.03);
+    padding: 1.1rem 1.25rem;
+    margin-bottom: 1rem;
+    border-radius: 0 8px 8px 0;
+    border-top: 1px solid var(--border-color);
+    border-right: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    cursor: pointer;
+    transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.timeline-card:hover {
+    border-color: var(--accent);
+    background: rgba(56, 189, 248, 0.05);
+}
+
+.timeline-card-summary {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+}
+
+.timeline-card-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-shrink: 0;
+}
+
+.detail-toggle-hint {
+    font-size: 0.82rem;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.05);
+    padding: 0.3rem 0.65rem;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+    user-select: none;
+}
+
+.timeline-card.expanded .detail-toggle-hint {
+    color: var(--accent);
+    border-color: var(--accent);
+}
+
+.timeline-details-drawer {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--border-color);
+    cursor: default;
+}
+
+.timeline-details-grid {
+    display: grid;
+    grid-template-columns: 280px 1fr;
+    gap: 1.5rem;
+    align-items: start;
+}
+
+@media (max-width: 768px) {
+    .timeline-details-grid {
+        grid-template-columns: 1fr;
+    }
+    .timeline-card-summary {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+.timeline-visual-box {
+    background: var(--bg-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 0.85rem;
+    text-align: center;
+}
+
+.timeline-visual-box h5 {
+    margin: 0 0 0.6rem 0;
+    color: var(--accent);
+    font-size: 0.88rem;
+}
+
+.timeline-visual-box img {
+    width: 100%;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.timeline-meta-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-bottom: 0.85rem;
+}
+
+.meta-pill {
+    font-size: 0.8rem;
+    background: rgba(56, 189, 248, 0.08);
+    border: 1px solid var(--border-color);
+    padding: 0.25rem 0.65rem;
+    border-radius: 6px;
+    color: var(--text-main);
+}
